@@ -1,0 +1,239 @@
+"""
+Monta os dados do banco no formato que as telas do front consomem
+(o mesmo formato do simulador em static/js/dados/sim.js).
+
+Datas vão como epoch em milissegundos (o JS usa Date.now()). O autor sai
+apenas com os 4 primeiros caracteres do hash (LGPD).
+"""
+import math
+from collections import Counter, defaultdict
+from datetime import timedelta
+
+from django.db.models import Count, Q
+from django.utils import timezone
+
+from alerts.models import Quake
+from analysis import tendencias
+from analysis.metricas import JANELA
+from analysis.models import MetricWindow, Sentiment, Topic
+from analysis.preprocessamento import preprocessar
+from analysis.sismologia import impacto
+from core.models import Station
+from sources.models import Post
+
+HORA = timedelta(hours=1)
+METRICA_TEXTO = {"neg_rate": "taxa de negativos", "volume": "volume"}
+
+
+def ms(dt):
+    return int(dt.timestamp() * 1000) if dt else None
+
+
+# --- Estação -----------------------------------------------------------------
+def estacao(st: Station):
+    return {
+        "id": st.id, "slug": st.slug, "nome": st.name, "codigo": st.code, "setor": st.sector, "artigo": st.article,
+        "termos": st.terms, "hashtags": st.hashtags, "handles": st.bluesky_handles, "canais": st.youtube_channel_ids,
+        "videos": st.youtube_video_ids, "idiomas": st.languages, "ativa": st.active,
+        "sensibilidade": st.alert_z_threshold, "cooldown": st.alert_cooldown_minutes,
+    }
+
+
+# --- Post --------------------------------------------------------------------
+def post(p: Post):
+    s = getattr(p, "sentiment", None)
+    score = s.score if s else 0.0
+    peso = 1 + math.log1p(p.likes + 2 * p.reposts) / 3
+    video = None
+    if p.parent_video_id and p.parent_video:
+        video = p.parent_video.raw.get("titulo") or p.parent_video.text.split("\n")[0][:80]
+    return {
+        "id": p.id, "estacao": p.station.slug if p.station_id else None, "fonte": p.source, "tipo": p.kind,
+        "texto": p.text[:600], "autor": p.author_short, "criado": ms(p.created_at), "url": p.url,
+        "likes": p.likes, "reposts": p.reposts, "replies": p.replies, "video": video, "placa": None,
+        "sentimento": {"rotulo": s.label, "score": s.score, "probs": {"pos": s.prob_pos, "neu": s.prob_neu, "neg": s.prob_neg}}
+        if s else {"rotulo": "neu", "score": 0.0, "probs": {"pos": 0, "neu": 1, "neg": 0}},
+        "peso": round(peso, 3), "amplitude": round(min(1.0, abs(score) * peso / 2.4), 3),
+        "impacto": round(impacto(p), 3),
+    }
+
+
+def posts_qs():
+    return Post.objects.select_related("sentiment", "station", "parent_video")
+
+
+def recentes(st: Station, segundos=240):
+    desde = timezone.now() - timedelta(seconds=segundos)
+    return [post(p) for p in posts_qs().filter(station=st, created_at__gte=desde, sentiment__isnull=False).order_by("created_at")[:400]]
+
+
+# --- Abalo -------------------------------------------------------------------
+def _placa_principal(q: Quake):
+    t = q.topics.order_by("-volume").first()
+    if t:
+        return t.id, nome_placa(t), [x["term"] for x in t.terms[:3]]
+    # Tópicos são recalculados de hora em hora; até lá, os termos do próprio epicentro.
+    from alerts.laudo import termos_epicentro
+
+    termos = termos_epicentro(q)
+    return None, (" · ".join(termos) if termos else "assunto não identificado"), termos
+
+
+def abalo(q: Quake):
+    pid, pnome, ptermos = _placa_principal(q)
+    fim = q.ended_at
+    return {
+        "id": q.code, "pk": q.pk, "estacao": q.station.slug, "estacaoNome": q.station.name,
+        "inicio": ms(q.started_at), "fim": ms(fim), "duracaoH": round(((fim or timezone.now()) - q.started_at).total_seconds() / 3600, 2),
+        "magnitude": round(q.magnitude, 1), "zpico": round(q.peak_z, 1), "metrica": METRICA_TEXTO[q.trigger_metric],
+        "status": q.status, "placa": pid, "placaNome": pnome, "placaTermos": ptermos,
+        "negPico": q.neg_rate_peak, "negMedia": q.neg_rate_baseline,
+        "volPico": q.volume_peak, "volMedia": round(q.volume_baseline, 2), "unidadeVol": "em 15 minutos",
+        "replicas": [{"t": ms(r.occurred_at), "magnitude": round(r.magnitude, 1)} for r in q.replicas.all()],
+        "laudo": q.report,
+    }
+
+
+def quake_por_codigo(codigo):
+    """AB-01-261130-0042 -> pk 42 (confere o resto do código)."""
+    try:
+        pk = int(str(codigo).rsplit("-", 1)[-1])
+    except ValueError:
+        return None
+    q = Quake.objects.select_related("station").filter(pk=pk).first()
+    return q if q and q.code == codigo else None
+
+
+def curva_abalo(q: Quake):
+    ini = q.started_at - 2 * HORA
+    fim = min(timezone.now(), (q.ended_at or timezone.now()) + 4 * HORA)
+    janelas = {w.window_start: w for w in MetricWindow.objects.filter(station=q.station, window_start__gte=ini, window_start__lte=fim)}
+    pontos, t = [], ini.replace(minute=ini.minute - ini.minute % 15, second=0, microsecond=0)
+    while t <= fim:
+        w = janelas.get(t)
+        vol = w.volume if w else 0
+        classif = (w.pos_count + w.neu_count + w.neg_count) if w else 0
+        # Sem posts classificados na janela não há taxa: o gráfico interrompe a linha (null).
+        pontos.append({"t": ms(t), "vol": vol, "neg": (w.neg_count / classif) if classif else None})
+        t += JANELA
+    base = q.volume_baseline
+    limite = base + q.station.alert_z_threshold * max(math.sqrt(base), 1.0)
+    return {"pontos": pontos, "base": base, "limite": limite, "passoMin": 15}
+
+
+def epicentro(q: Quake):
+    return sorted((post(p) for p in q.epicenter.select_related("sentiment", "station", "parent_video")), key=lambda x: -x["impacto"])
+
+
+def topicos_do_abalo(q: Quake):
+    ids = list(q.epicenter.values_list("id", flat=True))
+    contagem = Counter(Topic.objects.filter(posttopic__post__in=ids).values_list("id", flat=True)) if ids else Counter()
+    topicos = list(q.topics.all()) or list(Topic.objects.filter(id__in=contagem))
+    if not topicos:  # tópicos ainda não recalculados: termos do próprio epicentro
+        _, nome, termos = _placa_principal(q)
+        return [{"nome": nome, "termos": termos, "share": 1.0}] if termos else []
+    total = sum(contagem.get(t.id, 0) for t in topicos) or 1
+    return sorted(({"nome": nome_placa(t), "termos": [x["term"] for x in t.terms[:3]], "share": contagem.get(t.id, 0) / total}
+                   for t in topicos), key=lambda x: -x["share"])
+
+
+# --- Placas (tópicos) -------------------------------------------------------
+def nome_placa(t: Topic):
+    """Nome legível: o bigrama mais forte entre os 4 primeiros termos, senão o termo principal."""
+    termos = [x["term"] for x in t.terms[:4]]
+    bigramas = [x for x in termos if " " in x]
+    return bigramas[0] if bigramas else (termos[0] if termos else t.label)
+
+
+def _serie_diaria(posts, termos, inicio, dias=30):
+    """Menções diárias a qualquer um dos termos da placa (para a sparkline)."""
+    serie = [0] * dias
+    alvo = set(termos)
+    for criado, tokens in posts:
+        d = (criado - inicio).days
+        if 0 <= d < dias and alvo & tokens:
+            serie[d] += 1
+    return serie
+
+
+def placas(st: Station, agora):
+    ultimo = Topic.objects.filter(station=st).order_by("-window_end").values_list("window_end", flat=True).first()
+    if not ultimo:
+        return []
+    inicio = (agora - timedelta(days=29)).replace(hour=0, minute=0, second=0, microsecond=0)
+    marca = st.brand_stopwords()
+    docs = []
+    for criado, texto, idioma in Post.objects.filter(station=st, created_at__gte=inicio).values_list("created_at", "text", "language"):
+        prep = preprocessar(texto, idioma, marca)
+        tokens = set(prep.tokens)
+        tokens |= {f"{a} {b}" for a, b in zip(prep.tokens, prep.tokens[1:])}
+        docs.append((criado, tokens))
+    saida = []
+    for t in Topic.objects.filter(station=st, window_end=ultimo).order_by("-volume"):
+        termos = [x["term"] for x in t.terms[:3]]
+        serie = _serie_diaria(docs, termos, inicio)
+        media7 = sum(serie[22:29]) / 7
+        exemplos = [post(pt.post) for pt in t.posttopic_set.select_related("post__sentiment", "post__station", "post__parent_video").order_by("-weight")[:3]]
+        saida.append({
+            "id": f"t{t.id}", "nome": nome_placa(t), "termos": termos, "rotulo": t.label, "serie": serie,
+            "volume": t.volume, "media7": round(media7, 1),
+            "crescimento": t.growth if t.growth is not None else (serie[29] + 20) / (media7 + 20) - 1,
+            "sentimento": t.avg_sentiment, "hashtags": [], "exemplos": exemplos,
+            "janelaHoras": round((t.window_end - t.window_start).total_seconds() / 3600),
+        })
+    return saida
+
+
+# --- Histórico (painel completo da estação) ---------------------------------
+def historico(st: Station, dias=30):
+    agora = timezone.now()
+    hora_atual = agora.replace(minute=0, second=0, microsecond=0)
+    n = dias * 24
+    inicio = hora_atual - (n - 1) * HORA
+    por_hora = defaultdict(lambda: [0, 0, 0, 0])  # vol, pos, neg, classificados
+    for w in MetricWindow.objects.filter(station=st, window_start__gte=inicio):
+        h = w.window_start.replace(minute=0)
+        c = por_hora[h]
+        c[0] += w.volume; c[1] += w.pos_count; c[2] += w.neg_count; c[3] += w.pos_count + w.neu_count + w.neg_count
+
+    tot_neg = sum(c[2] for c in por_hora.values())
+    tot_cls = sum(c[3] for c in por_hora.values())
+    neg_esperado = tot_neg / tot_cls if tot_cls >= 20 else 0.3
+
+    # Volume esperado por hora do dia (média dos dias com histórico).
+    primeira = Post.objects.filter(station=st).order_by("created_at").values_list("created_at", flat=True).first()
+    dias_hist = max(1, min(dias, (agora - primeira).days + 1)) if primeira else 1
+    soma_hora = defaultdict(int)
+    for h, c in por_hora.items():
+        soma_hora[timezone.localtime(h).hour] += c[0]
+
+    quakes = list(Quake.objects.filter(station=st, started_at__gte=inicio).select_related("station").prefetch_related("replicas", "topics"))
+    horas = []
+    for i in range(n):
+        t = inicio + i * HORA
+        vol, pos, neg, cls = por_hora.get(t, (0, 0, 0, 0))
+        idx = next((k for k, q in enumerate(quakes) if q.started_at - HORA < t <= (q.ended_at or agora)), None)
+        horas.append({
+            "t": ms(t), "vol": vol, "esperado": soma_hora[timezone.localtime(t).hour] / dias_hist,
+            "neg": neg / cls if cls else neg_esperado, "pos": pos / cls if cls else (1 - neg_esperado) * 0.5, "abalo": idx,
+        })
+    dias_lista = []
+    for d in range(dias):
+        f = horas[d * 24:(d + 1) * 24]
+        dias_lista.append({"t": f[0]["t"], "vol": sum(h["vol"] for h in f),
+                           "neg": sum(h["vol"] * h["neg"] for h in f), "pos": sum(h["vol"] * h["pos"] for h in f)})
+
+    ult = Sentiment.objects.filter(post__station=st, post__created_at__gte=agora - timedelta(hours=24)).aggregate(
+        pos=Count("id", filter=Q(label="pos")), neu=Count("id", filter=Q(label="neu")), neg=Count("id", filter=Q(label="neg")))
+    total24 = sum(ult.values())
+    composicao = ({k: v / total24 for k, v in ult.items()} | {"volume": total24}) if total24 else {"pos": 0, "neu": 0, "neg": 0, "volume": 0}
+
+    tend = tendencias.calcular(st, agora, limite=15)
+    hashtags = [{"tag": f"#{h['termo']}", "atual": h["atual"], "media": h["media_7d"], "crescimento": h["crescimento"]} for h in tend["hashtags"]]
+
+    return {
+        "estacao": estacao(st), "horas": horas, "dias": dias_lista,
+        "abalos": [abalo(q) for q in sorted(quakes, key=lambda q: q.started_at, reverse=True)],
+        "placas": placas(st, agora), "hashtags": hashtags, "termosEmAlta": tend["termos"],
+        "composicao": composicao, "negEsperado": neg_esperado,
+    }

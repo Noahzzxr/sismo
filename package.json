@@ -1,0 +1,15 @@
+{
+  "name": "sismo-front",
+  "private": true,
+  "description": "Build do CSS (Tailwind) do SISMO",
+  "scripts": {
+    "build:css": "tailwindcss -i ./static/src/sismo.css -o ./static/css/sismo.css --minify",
+    "watch:css": "tailwindcss -i ./static/src/sismo.css -o ./static/css/sismo.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  },
+  "dependencies": {
+    "d3": "^7.9.0"
+  }
+}
