@@ -16,16 +16,16 @@ class NotificationInline(admin.TabularInline):
 
 @admin.register(Quake)
 class QuakeAdmin(admin.ModelAdmin):
-    list_display = ("codigo", "station", "started_at", "magnitude", "peak_z", "trigger_metric", "status", "ended_at")
-    list_filter = ("status", "trigger_metric", "station")
+    list_display = ("codigo", "station", "source", "started_at", "magnitude", "peak_z", "trigger_metric", "status", "ended_at")
+    list_filter = ("status", "trigger_metric", "station", "source")
     date_hierarchy = "started_at"
     raw_id_fields = ("epicenter", "topics")
     readonly_fields = ("updated_at",)
     inlines = [ReplicaInline, NotificationInline]
     fieldsets = (
-        (None, {"fields": ("station", "status", "started_at", "ended_at", "last_anomalous_at")}),
+        (None, {"fields": ("station", "source", "status", "started_at", "ended_at", "last_anomalous_at")}),
         ("Medição", {"fields": ("magnitude", "peak_z", "trigger_metric", "volume_peak", "volume_baseline", "neg_rate_peak", "neg_rate_baseline")}),
-        ("Epicentro e laudo", {"fields": ("epicenter", "topics", "report", "updated_at")}),
+        ("Epicentro e laudo", {"fields": ("epicenter", "topics", "participation", "report", "updated_at")}),
     )
 
     @admin.display(description="código", ordering="started_at")

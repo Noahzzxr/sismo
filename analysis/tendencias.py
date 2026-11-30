@@ -31,12 +31,14 @@ def _contar(posts, marca):
     return termos, tags
 
 
-def calcular(station: Station, agora=None, limite=20):
+def calcular(station: Station, agora=None, limite=20, fonte=None):
     agora = agora or timezone.now()
     marca = station.brand_stopwords()
     atual_ini = agora - timedelta(hours=24)
     base_ini = atual_ini - timedelta(days=7)
     qs = Post.objects.filter(station=station)
+    if fonte:  # None = todas as redes (comportamento original)
+        qs = qs.filter(source=fonte)
     atuais = qs.filter(created_at__gte=atual_ini, created_at__lte=agora).values_list("text", "language")
     base = qs.filter(created_at__gte=base_ini, created_at__lt=atual_ini).values_list("text", "language")
     t_atual, h_atual = _contar(atuais, marca)
@@ -54,6 +56,6 @@ def calcular(station: Station, agora=None, limite=20):
         return sorted(linhas, key=lambda x: (x["crescimento"], x["atual"]), reverse=True)[:limite]
 
     return {
-        "estacao": station.slug, "janela_atual": [atual_ini, agora], "base": [base_ini, atual_ini],
+        "estacao": station.slug, "fonte": fonte, "janela_atual": [atual_ini, agora], "base": [base_ini, atual_ini],
         "termos": ranking(t_atual, t_base), "hashtags": ranking(h_atual, h_base),
     }

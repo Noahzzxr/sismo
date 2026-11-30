@@ -27,8 +27,7 @@ from django.db.models import Count, Q
 
 from sources.models import Post
 
-from .metricas import JANELA, inicio_janela
-from .models import MetricWindow
+from .metricas import JANELA, da_fonte, inicio_janela
 
 DIAS_BASE = 7
 DIAS_MINIMOS_MESMO_HORARIO = 3
@@ -71,12 +70,12 @@ class Leitura:
         return self.z >= limiar
 
 
-def _amostras_base(station, agora):
-    """Volumes e contagens das janelas de base (com zeros para janelas vazias)."""
+def _amostras_base(station, agora, fonte=None):
+    """Volumes e contagens das janelas de base (com zeros para janelas vazias). `fonte` None = combinado."""
     fim_base = inicio_janela(agora - JANELA)  # exclui a janela corrente
     ini_base = fim_base - timedelta(days=DIAS_BASE)
     janelas = {
-        w.window_start: w for w in MetricWindow.objects.filter(
+        w.window_start: w for w in da_fonte(fonte).filter(
             station=station, window_start__gte=ini_base, window_start__lt=fim_base)
     }
     primeira = Post.objects.filter(station=station).order_by("created_at").values_list("created_at", flat=True).first()
@@ -106,14 +105,21 @@ def _amostras_base(station, agora):
     return volumes, neg, classif, tipo
 
 
-def medir(station, agora):
-    """Leitura dos últimos 15 minutos contra a linha de base de 7 dias."""
-    atual = Post.objects.filter(station=station, created_at__gt=agora - JANELA, created_at__lte=agora).aggregate(
+def medir(station, agora, fonte=None):
+    """
+    Leitura dos últimos 15 minutos contra a linha de base de 7 dias.
+    `fonte` (bluesky/youtube) mede só aquela rede, contra a base da própria rede;
+    None mede o combinado (comportamento original).
+    """
+    posts = Post.objects.filter(station=station, created_at__gt=agora - JANELA, created_at__lte=agora)
+    if fonte:
+        posts = posts.filter(source=fonte)
+    atual = posts.aggregate(
         volume=Count("id"),
         neg=Count("id", filter=Q(sentiment__label="neg")),
         classificados=Count("sentiment"),
     )
-    volumes, neg_base, classif_base, tipo = _amostras_base(station, agora)
+    volumes, neg_base, classif_base, tipo = _amostras_base(station, agora, fonte)
     n = len(volumes)
     media = sum(volumes) / n if n else 0.0
     desvio = math.sqrt(sum((v - media) ** 2 for v in volumes) / (n - 1)) if n > 1 else 0.0

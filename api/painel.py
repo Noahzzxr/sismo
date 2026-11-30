@@ -14,8 +14,8 @@ from django.utils import timezone
 
 from alerts.models import Quake
 from analysis import tendencias
-from analysis.metricas import JANELA
-from analysis.models import MetricWindow, Sentiment, Topic
+from analysis.metricas import JANELA, combinadas, da_fonte
+from analysis.models import Sentiment, Topic
 from analysis.preprocessamento import preprocessar
 from analysis.sismologia import impacto
 from core.models import Station
@@ -62,9 +62,11 @@ def posts_qs():
     return Post.objects.select_related("sentiment", "station", "parent_video")
 
 
-def recentes(st: Station, segundos=240):
+def recentes(st: Station, segundos=240, limite=400):
+    """Os `limite` posts analisados MAIS NOVOS da janela, em ordem cronológica."""
     desde = timezone.now() - timedelta(seconds=segundos)
-    return [post(p) for p in posts_qs().filter(station=st, created_at__gte=desde, sentiment__isnull=False).order_by("created_at")[:400]]
+    novos = posts_qs().filter(station=st, created_at__gte=desde, sentiment__isnull=False).order_by("-created_at")[:limite]
+    return [post(p) for p in reversed(list(novos))]
 
 
 # --- Abalo -------------------------------------------------------------------
@@ -91,6 +93,10 @@ def abalo(q: Quake):
         "volPico": q.volume_peak, "volMedia": round(q.volume_baseline, 2), "unidadeVol": "em 15 minutos",
         "replicas": [{"t": ms(r.occurred_at), "magnitude": round(r.magnitude, 1)} for r in q.replicas.all()],
         "laudo": q.report,
+        # Campos adicionados no passo 5 (separação por fonte):
+        "fonte": q.source or "combinado",
+        "participacao": q.participation or None,
+        "fonteDominante": q.dominant_source,
     }
 
 
@@ -107,7 +113,7 @@ def quake_por_codigo(codigo):
 def curva_abalo(q: Quake):
     ini = q.started_at - 2 * HORA
     fim = min(timezone.now(), (q.ended_at or timezone.now()) + 4 * HORA)
-    janelas = {w.window_start: w for w in MetricWindow.objects.filter(station=q.station, window_start__gte=ini, window_start__lte=fim)}
+    janelas = {w.window_start: w for w in da_fonte(q.source).filter(station=q.station, window_start__gte=ini, window_start__lte=fim)}
     pontos, t = [], ini.replace(minute=ini.minute - ini.minute % 15, second=0, microsecond=0)
     while t <= fim:
         w = janelas.get(t)
@@ -127,7 +133,8 @@ def epicentro(q: Quake):
 
 def topicos_do_abalo(q: Quake):
     ids = list(q.epicenter.values_list("id", flat=True))
-    contagem = Counter(Topic.objects.filter(posttopic__post__in=ids).values_list("id", flat=True)) if ids else Counter()
+    mesma_fonte = {"source": q.source} if q.source else {"source__isnull": True}
+    contagem = Counter(Topic.objects.filter(posttopic__post__in=ids, **mesma_fonte).values_list("id", flat=True)) if ids else Counter()
     topicos = list(q.topics.all()) or list(Topic.objects.filter(id__in=contagem))
     if not topicos:  # tópicos ainda não recalculados: termos do próprio epicentro
         _, nome, termos = _placa_principal(q)
@@ -156,20 +163,22 @@ def _serie_diaria(posts, termos, inicio, dias=30):
     return serie
 
 
-def placas(st: Station, agora):
-    ultimo = Topic.objects.filter(station=st).order_by("-window_end").values_list("window_end", flat=True).first()
+def placas(st: Station, agora, fonte=None):
+    so_fonte = {"source": fonte} if fonte else {"source__isnull": True}
+    ultimo = Topic.objects.filter(station=st, **so_fonte).order_by("-window_end").values_list("window_end", flat=True).first()
     if not ultimo:
         return []
     inicio = (agora - timedelta(days=29)).replace(hour=0, minute=0, second=0, microsecond=0)
     marca = st.brand_stopwords()
     docs = []
-    for criado, texto, idioma in Post.objects.filter(station=st, created_at__gte=inicio).values_list("created_at", "text", "language"):
+    posts_marca = Post.objects.filter(station=st, created_at__gte=inicio, **({"source": fonte} if fonte else {}))
+    for criado, texto, idioma in posts_marca.values_list("created_at", "text", "language"):
         prep = preprocessar(texto, idioma, marca)
         tokens = set(prep.tokens)
         tokens |= {f"{a} {b}" for a, b in zip(prep.tokens, prep.tokens[1:])}
         docs.append((criado, tokens))
     saida = []
-    for t in Topic.objects.filter(station=st, window_end=ultimo).order_by("-volume"):
+    for t in Topic.objects.filter(station=st, window_end=ultimo, **so_fonte).order_by("-volume"):
         termos = [x["term"] for x in t.terms[:3]]
         serie = _serie_diaria(docs, termos, inicio)
         media7 = sum(serie[22:29]) / 7
@@ -184,17 +193,76 @@ def placas(st: Station, agora):
     return saida
 
 
+# --- Índice de crise ao longo do tempo ----------------------------------------
+def indice_por_hora(st: Station, inicio, n_horas, fonte=None):
+    """
+    Índice de crise (magnitude) de cada hora = máximo das 4 janelas de 15 min,
+    com a mesma regra do detector (analysis/sismologia.py): volume contra o
+    mesmo horário dos 7 dias anteriores (±15 min, janelas vazias = 0, piso de
+    Poisson) e taxa de negativos contra a média dos 7 dias (teste binomial).
+    Feito em memória com somas acumuladas: uma consulta só, sem N chamadas.
+    """
+    from analysis.sismologia import (DIAS_BASE, DIAS_MINIMOS_MESMO_HORARIO, TAXA_NEG_PADRAO,
+                                     VOLUME_MINIMO_ALERTA, VOLUME_MINIMO_NEGATIVOS, magnitude)
+
+    passo = JANELA
+    origem = inicio - timedelta(days=DIAS_BASE)
+    total = int((inicio + n_horas * HORA - origem) / passo)
+    vol, neg, cls = [0] * total, [0] * total, [0] * total
+    for w in da_fonte(fonte).filter(station=st, window_start__gte=origem, window_start__lt=origem + total * passo):
+        k = int((w.window_start - origem) / passo)
+        vol[k], neg[k], cls[k] = w.volume, w.neg_count, w.pos_count + w.neu_count + w.neg_count
+    acum_neg, acum_cls = [0], [0]
+    for a, b in zip(neg, cls):
+        acum_neg.append(acum_neg[-1] + a); acum_cls.append(acum_cls[-1] + b)
+    primeira = Post.objects.filter(station=st).order_by("created_at").values_list("created_at", flat=True).first()
+    k_primeira = int((primeira - origem) / passo) if primeira else total
+    por_dia = int(timedelta(days=1) / passo)
+    base_ini = DIAS_BASE * por_dia
+
+    saida = []
+    for h in range(n_horas):
+        maior = 0.0
+        for q in range(4):
+            k = base_ini + h * 4 + q
+            if k >= total or k < k_primeira:
+                continue
+            dias_hist = (k - k_primeira) / por_dia
+            if dias_hist >= DIAS_MINIMOS_MESMO_HORARIO:
+                amostras = [vol[k - d * por_dia + dl] for d in range(1, DIAS_BASE + 1) for dl in (-1, 0, 1)
+                            if k - d * por_dia + dl >= k_primeira]
+            else:
+                amostras = vol[max(k_primeira, k - base_ini):k - 1]
+            z_vol = 0.0
+            if amostras and vol[k] >= VOLUME_MINIMO_ALERTA:
+                media = sum(amostras) / len(amostras)
+                desvio = math.sqrt(sum((v - media) ** 2 for v in amostras) / (len(amostras) - 1)) if len(amostras) > 1 else 0.0
+                z_vol = (vol[k] - media) / max(desvio, math.sqrt(media), 1.0)
+            ini7 = max(0, k - base_ini)
+            n_cls = acum_cls[k - 1] - acum_cls[ini7] if k > ini7 + 1 else 0
+            p = (acum_neg[k - 1] - acum_neg[ini7]) / n_cls if n_cls >= 20 else TAXA_NEG_PADRAO
+            p = min(0.95, max(0.05, p))
+            z_neg = ((neg[k] / cls[k] - p) / math.sqrt(p * (1 - p) / cls[k])) if cls[k] >= VOLUME_MINIMO_NEGATIVOS else 0.0
+            maior = max(maior, magnitude(max(z_vol, z_neg)))
+        saida.append(round(maior, 2))
+    return saida
+
+
 # --- Histórico (painel completo da estação) ---------------------------------
-def historico(st: Station, dias=30):
+def historico(st: Station, dias=30, fonte=None):
+    """Painel da estação. `fonte` (bluesky/youtube) restringe tudo àquela rede; None = combinado (original)."""
     agora = timezone.now()
     hora_atual = agora.replace(minute=0, second=0, microsecond=0)
     n = dias * 24
     inicio = hora_atual - (n - 1) * HORA
     por_hora = defaultdict(lambda: [0, 0, 0, 0])  # vol, pos, neg, classificados
-    for w in MetricWindow.objects.filter(station=st, window_start__gte=inicio):
+    eng_hora = defaultdict(int)
+    for w in da_fonte(fonte).filter(station=st, window_start__gte=inicio):
         h = w.window_start.replace(minute=0)
         c = por_hora[h]
         c[0] += w.volume; c[1] += w.pos_count; c[2] += w.neg_count; c[3] += w.pos_count + w.neu_count + w.neg_count
+        eng_hora[h] += w.engagement
+    indice = indice_por_hora(st, inicio, n, fonte)
 
     tot_neg = sum(c[2] for c in por_hora.values())
     tot_cls = sum(c[3] for c in por_hora.values())
@@ -207,7 +275,7 @@ def historico(st: Station, dias=30):
     for h, c in por_hora.items():
         soma_hora[timezone.localtime(h).hour] += c[0]
 
-    quakes = list(Quake.objects.filter(station=st, started_at__gte=inicio).select_related("station").prefetch_related("replicas", "topics"))
+    quakes = list(Quake.objects.filter(station=st, started_at__gte=inicio, **({"source": fonte} if fonte else {"source__isnull": True})).select_related("station").prefetch_related("replicas", "topics"))
     horas = []
     for i in range(n):
         t = inicio + i * HORA
@@ -216,6 +284,8 @@ def historico(st: Station, dias=30):
         horas.append({
             "t": ms(t), "vol": vol, "esperado": soma_hora[timezone.localtime(t).hour] / dias_hist,
             "neg": neg / cls if cls else neg_esperado, "pos": pos / cls if cls else (1 - neg_esperado) * 0.5, "abalo": idx,
+            # Campos adicionados no novo front (retrocompatíveis):
+            "eng": eng_hora.get(t, 0), "indice": indice[i],
         })
     dias_lista = []
     for d in range(dias):
@@ -223,17 +293,18 @@ def historico(st: Station, dias=30):
         dias_lista.append({"t": f[0]["t"], "vol": sum(h["vol"] for h in f),
                            "neg": sum(h["vol"] * h["neg"] for h in f), "pos": sum(h["vol"] * h["pos"] for h in f)})
 
-    ult = Sentiment.objects.filter(post__station=st, post__created_at__gte=agora - timedelta(hours=24)).aggregate(
+    ult = Sentiment.objects.filter(post__station=st, post__created_at__gte=agora - timedelta(hours=24),
+                                   **({"post__source": fonte} if fonte else {})).aggregate(
         pos=Count("id", filter=Q(label="pos")), neu=Count("id", filter=Q(label="neu")), neg=Count("id", filter=Q(label="neg")))
     total24 = sum(ult.values())
     composicao = ({k: v / total24 for k, v in ult.items()} | {"volume": total24}) if total24 else {"pos": 0, "neu": 0, "neg": 0, "volume": 0}
 
-    tend = tendencias.calcular(st, agora, limite=15)
+    tend = tendencias.calcular(st, agora, limite=15, fonte=fonte)
     hashtags = [{"tag": f"#{h['termo']}", "atual": h["atual"], "media": h["media_7d"], "crescimento": h["crescimento"]} for h in tend["hashtags"]]
 
     return {
         "estacao": estacao(st), "horas": horas, "dias": dias_lista,
         "abalos": [abalo(q) for q in sorted(quakes, key=lambda q: q.started_at, reverse=True)],
-        "placas": placas(st, agora), "hashtags": hashtags, "termosEmAlta": tend["termos"],
+        "placas": placas(st, agora, fonte), "fonte": fonte or "combinado", "hashtags": hashtags, "termosEmAlta": tend["termos"],
         "composicao": composicao, "negEsperado": neg_esperado,
     }

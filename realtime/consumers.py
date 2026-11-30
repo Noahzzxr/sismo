@@ -73,7 +73,8 @@ class VigiaAbalos:
             else:
                 tipo, evento = "abalo.atualizado", "intensificou"
             self.vistos[q.pk] = estado
-            eventos.append((tipo, {**painel.abalo(q), "evento": evento, "epicentro": painel.epicentro(q)[:5]}))
+            notificado = evento not in ("novo", "replica", "encerrado") or q.notifications.filter(channel="interno").exists()
+            eventos.append((tipo, {**painel.abalo(q), "evento": evento, "epicentro": painel.epicentro(q)[:5], "notificar": notificado}))
         self.desde = timezone.now()
         return eventos
 
@@ -141,7 +142,14 @@ class EstacaoConsumer(ConsumerBase):
             "z": leitura.z, "zVolume": leitura.z_volume, "zNegativos": leitura.z_negativos, "magnitude": leitura.magnitude,
             "baseVolume": leitura.base_volume, "baseTaxaNeg": leitura.base_taxa_neg, "janelaMin": 15,
             "composicao": {k: v / tot for k, v in comp.items()} if tot else None,
+            # Campo adicionado no passo 5: a mesma leitura separada por rede.
+            "por_fonte": {f: self._leitura_fonte(agora, f) for f in ("bluesky", "youtube")},
         }
+
+    def _leitura_fonte(self, agora, fonte):
+        l = medir(self.station, agora, fonte)
+        return {"volume": l.volume, "taxaNeg": l.taxa_neg, "z": l.z, "magnitude": l.magnitude,
+                "baseVolume": l.base_volume, "baseTaxaNeg": l.base_taxa_neg}
 
     async def tick_metricas(self):
         await self.enviar("metricas.tick", await database_sync_to_async(self._metricas)())
@@ -175,8 +183,10 @@ class AlertasConsumer(ConsumerBase):
             self.tarefas.append(asyncio.create_task(self._laco(TICK_POLLING * 2, self.consultar_banco)))
 
     def _ativos(self):
-        qs = Quake.objects.filter(status__in=["ativo", "monitorando"]).select_related("station").prefetch_related("replicas", "topics")
-        return {"total": qs.count(), "abalos": [painel.abalo(q) for q in qs]}
+        qs = list(Quake.objects.filter(status__in=["ativo", "monitorando"]).select_related("station").prefetch_related("replicas", "topics"))
+        com_combinado = {q.station_id for q in qs if q.source is None}
+        unicos = [q for q in qs if q.source is None or q.station_id not in com_combinado]
+        return {"total": len(unicos), "abalos": [painel.abalo(q) for q in unicos]}
 
     async def consultar_banco(self):
         eventos = await database_sync_to_async(self.vigia.novidades)()

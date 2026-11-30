@@ -84,7 +84,22 @@ def gerar(quake):
     if outros:
         p3 += f" Também vibraram os tópicos {' e '.join(repr(o) for o in outros)}."
     p3 += f" Status: {quake.get_status_display()}."
+    p3 = fonte_texto(quake) + p3
     return [p1, p2, p3]
+
+
+NOMES_FONTE = {"bluesky": "Bluesky", "youtube": "YouTube"}
+
+
+def fonte_texto(quake):
+    """Frase sobre a rede de origem: detecção por fonte e/ou fonte dominante."""
+    partes = []
+    if quake.source:
+        partes.append(f"Abalo detectado apenas no {NOMES_FONTE[quake.source]}.")
+    dom = quake.dominant_source
+    if quake.participation and dom:
+        partes.append(f"Fonte dominante: {NOMES_FONTE[dom]} ({pct(quake.participation[dom])} das menções no período).")
+    return (" ".join(partes) + " ") if partes else ""
 
 
 def texto(quake):

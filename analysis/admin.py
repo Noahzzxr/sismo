@@ -20,8 +20,8 @@ class PostTopicInline(admin.TabularInline):
 
 @admin.register(Topic)
 class TopicAdmin(admin.ModelAdmin):
-    list_display = ("label", "station", "window_end", "volume", "avg_sentiment", "growth")
-    list_filter = ("station",)
+    list_display = ("label", "station", "source", "window_end", "volume", "avg_sentiment", "growth")
+    list_filter = ("station", "source")
     search_fields = ("label",)
     date_hierarchy = "window_end"
     raw_id_fields = ("previous",)
@@ -30,9 +30,16 @@ class TopicAdmin(admin.ModelAdmin):
 
 @admin.register(MetricWindow)
 class MetricWindowAdmin(admin.ModelAdmin):
-    list_display = ("window_start", "station", "volume", "pos_count", "neu_count", "neg_count", "taxa_neg", "engagement", "avg_score")
-    list_filter = ("station",)
+    list_display = ("window_start", "station", "fonte", "volume", "pos_count", "neu_count", "neg_count", "taxa_neg", "engagement", "avg_score")
+    list_filter = ("station", "source")
     date_hierarchy = "window_start"
+
+    def get_queryset(self, request):
+        return MetricWindow.todas.select_related("station")  # admin mostra combinado e por fonte
+
+    @admin.display(description="fonte", ordering="source")
+    def fonte(self, obj):
+        return obj.source or "combinado"
 
     @admin.display(description="% neg")
     def taxa_neg(self, obj):

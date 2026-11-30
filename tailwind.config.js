@@ -5,13 +5,14 @@
  * caneta vermelha e azul, placas de identificação de equipamento e manchete
  * de tabloide em grotesca condensada.
  *
- * As cores são variáveis CSS (canais RGB) em static/src/sismo.css; o
+ * As cores são variáveis CSS (canais RGB) em static/legacy/src/sismo.css; o
  * Turno da Noite redefine as variáveis em `html[data-turno="noite"]`.
  */
 const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
 module.exports = {
-  content: ["./templates/**/*.html", "./static/js/**/*.js"],
+  // Só o front legado usa Tailwind; o novo front tem CSS próprio (static/css/app/).
+  content: ["./templates/legacy/**/*.html", "./static/legacy/js/**/*.js"],
   theme: {
     borderRadius: { none: "0", DEFAULT: "1px", sm: "2px" },
     boxShadow: { none: "none" },

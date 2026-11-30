@@ -19,12 +19,16 @@ log = logging.getLogger("sismo.alertas")
 def detectar_abalos():
     """A cada 5 min: avalia todas as estações ativas. Erro numa estação não afeta as outras."""
     resumo = {}
+    # Combinado primeiro (comportamento original); depois cada fonte, se ligado.
+    fontes = [None] + (["bluesky", "youtube"] if settings.QUAKE_PER_SOURCE else [])
     for st in Station.objects.filter(active=True):
-        try:
-            evento, quake, leitura = deteccao.avaliar(st)
-            resumo[st.slug] = {"z": round(leitura.z, 2), "M": leitura.magnitude, "evento": evento}
-        except Exception:
-            log.exception("deteccao_falhou estacao=%s", st.slug)
+        for fonte in fontes:
+            chave = st.slug if fonte is None else f"{st.slug}:{fonte}"
+            try:
+                evento, quake, leitura = deteccao.avaliar(st, fonte=fonte)
+                resumo[chave] = {"z": round(leitura.z, 2), "M": leitura.magnitude, "evento": evento}
+            except Exception:
+                log.exception("deteccao_falhou estacao=%s fonte=%s", st.slug, fonte or "combinado")
     log.info("deteccao %s", resumo)
     return resumo
 

@@ -82,6 +82,8 @@ def descobrir_topicos(slug=None):
         try:
             criados = topicos.descobrir(st)
             resultado[st.slug] = [t.label for t in criados]
+            for fonte in ("bluesky", "youtube"):
+                resultado[f"{st.slug}:{fonte}"] = [t.label for t in topicos.descobrir(st, fonte=fonte)]
             if criados:
                 publicar(st.slug, "topicos.atualizados", {"topicos": [
                     {"id": t.id, "rotulo": t.label, "volume": t.volume, "sentimento": t.avg_sentiment, "crescimento": t.growth}
