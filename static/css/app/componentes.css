@@ -328,3 +328,18 @@ kbd {
 @media (max-width: 720px) { .multiplo { grid-template-columns: 1fr; } }
 .tabela td.celula-duas { padding-top: 4px; padding-bottom: 4px; line-height: 1.3; white-space: nowrap; }
 .tabela td.celula-duas .rotulo-topico { overflow: hidden; text-overflow: ellipsis; }
+
+/* --------------------------------------------------------------- Lado a lado */
+.par { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--e5); }
+.par-lado { min-width: 0; }
+.par-titulo { display: flex; align-items: center; gap: var(--e2); margin-bottom: 2px; font-size: 12px; }
+.par-lado + .par-lado { border-left: 1px solid var(--borda); padding-left: var(--e5); }
+.ritmo-yt { font-family: var(--fonte-mono); font-size: 11.5px; color: var(--texto-2); }
+.lote-yt {
+  display: flex; align-items: center; gap: var(--e3); width: 100%; padding: 8px 12px; margin-bottom: 6px;
+  border: 1px dashed var(--borda-forte); border-radius: var(--raio); background: var(--superficie-2);
+  font-size: 13px; cursor: pointer; text-align: left;
+}
+.lote-yt:hover { border-color: var(--texto-2); }
+.lote-yt .num { color: var(--texto-2); font-size: 12px; margin-left: auto; }
+@media (max-width: 900px) { .par { grid-template-columns: minmax(0, 1fr); } .par-lado + .par-lado { border-left: 0; padding-left: 0; } }

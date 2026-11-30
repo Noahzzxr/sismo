@@ -8,6 +8,7 @@
 <div class="cabecalho-tela">
   <h1 class="titulo-tela" data-titulo>Visão geral</h1>
   <span class="secundario" data-subtitulo></span>
+  <span class="ritmo-yt" data-ritmo hidden></span>
 </div>
 
 <div data-kpis aria-label="Indicadores do período"></div>
@@ -20,9 +21,16 @@
   <p class="narracao" data-narracao aria-live="polite">&nbsp;</p>
   <div class="painel-corpo">
     <div data-carregando class="carregando"></div>
-    <div data-serie-volume></div>
-    <div class="rotulo-secao" style="margin:12px 0 2px">Índice de crise</div>
-    <div data-serie-indice></div>
+    <div data-unico>
+      <div data-serie-volume></div>
+      <div class="rotulo-secao" style="margin:12px 0 2px">Índice de crise</div>
+      <div data-serie-indice></div>
+    </div>
+    <div data-lado hidden>
+      <div data-par-volume></div>
+      <div class="rotulo-secao" style="margin:12px 0 2px">Índice de crise por rede</div>
+      <div data-par-indice></div>
+    </div>
   </div>
 </section>
 
@@ -33,7 +41,7 @@
       <span class="ao-vivo" data-feed-status><span class="ponto"></span><span>conectando</span></span>
       <span class="acoes terciario" style="font-size:12px"><kbd>J</kbd> <kbd>K</kbd> navegar · <kbd>Enter</kbd> abrir post</span>
     </div>
-    <div class="painel-corpo" style="padding-top:8px"><div data-feed></div></div>
+    <div class="painel-corpo" style="padding-top:8px"><div data-lotes></div><div data-feed></div></div>
   </section>
   <section class="painel" aria-labelledby="t-topicos">
     <div class="painel-cabeca">

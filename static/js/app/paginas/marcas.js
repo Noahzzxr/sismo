@@ -8,9 +8,10 @@ import { escapar, int, pct } from "../../dados/formato.js";
 import { magnitudeDeZ } from "../../dados/sim.js";
 import { sparkline } from "../componentes/sparkline.js";
 import { dataTable } from "../componentes/tabela.js";
-import { $, DIA, crisesEstimadas, fmtIndice, naJanela, plural, prepararTela, reagrupar, resumo } from "../tela.js";
+import { $, DIA, crisesEstimadas, fmtIndice, historicosPara, naJanela, NOME_REDE, plural, prepararTela, reagrupar, REDES, resumo } from "../tela.js";
+import { assinar, obter } from "../estado.js";
 
-await prepararTela({ filtros: { mostrarMarca: false, mostrarFonte: false, mostrarPeriodo: false }, marcaObrigatoria: false });
+await prepararTela({ filtros: { mostrarMarca: false, mostrarPeriodo: false }, marcaObrigatoria: false });
 
 let marcas = [];
 let historicos = {};
@@ -24,7 +25,9 @@ const tabela = dataTable($("[data-tabela]"), {
     { chave: "termos", rotulo: "Termos", ordenavel: false, classe: "trecho", html: (m) => `<span class="mono" style="font-size:12px">${escapar([...m.termos, ...m.hashtags].join(", "))}</span>` },
     { chave: "fontes", rotulo: "Fontes", ordenavel: false, largura: "120px", html: (m) => fontesAtivas(m) },
     { chave: "vol7", rotulo: "Menções 7 d", dir: true, largura: "170px", valor: (m) => m._vol7,
-      html: (m) => `<span style="display:inline-flex;gap:10px;align-items:center">${sparkline(m._serie7, { largura: 72, rotulo: `menções diárias de ${m.nome}` })}<span>${int(m._vol7)}</span></span>` },
+      html: (m) => (m._porRede
+        ? `<span class="mono" style="white-space:nowrap">● ${int(m._porRede.bluesky)} · ■ ${int(m._porRede.youtube)}</span>`
+        : `<span style="display:inline-flex;gap:10px;align-items:center">${sparkline(m._serie7, { largura: 72, rotulo: `menções diárias de ${m.nome}` })}<span>${int(m._vol7)}</span></span>`) },
     { chave: "neg7", rotulo: "% negativo", dir: true, largura: "96px", valor: (m) => m._neg7 ?? -1, html: (m) => (m._neg7 === null ? "—" : pct(m._neg7, 1)) },
     { chave: "crises", rotulo: "Crises 30 d", dir: true, largura: "96px", valor: (m) => m._crises, html: (m) => int(m._crises) },
     { chave: "ativa", rotulo: "Status", largura: "100px", valor: (m) => (m.ativa ? 1 : 0),
@@ -41,23 +44,29 @@ function fontesAtivas(m) {
 
 async function carregar() {
   $("[data-carregando]").hidden = false;
+  const fonte = obter().fonte;
   marcas = await dados.estacoes();
-  const hs = await Promise.all(marcas.map((m) => dados.historico(m.slug)));
-  historicos = Object.fromEntries(marcas.map((m, i) => [m.slug, hs[i]]));
+  const hs = await Promise.all(marcas.map((m) => historicosPara(m.slug, fonte)));
+  if (fonte !== obter().fonte) return;
+  // A estimativa de crises da sensibilidade usa sempre o combinado (é o que o detector principal mede).
+  historicos = Object.fromEntries(marcas.map((m, i) => [m.slug, hs[i].combinado]));
   const agora = Date.now();
-  for (const m of marcas) {
-    const h = historicos[m.slug];
-    const sete = naJanela(h.horas, agora - 7 * DIA, agora);
+  const seteDe = (h) => naJanela(h.horas, agora - 7 * DIA, agora);
+  marcas.forEach((m, i) => {
+    const h = hs[i].principal;  // rede escolhida (ou combinado)
+    const sete = seteDe(h);
     const r = resumo(sete);
     m._vol7 = r.vol;
     m._neg7 = r.taxaNeg;
     m._serie7 = reagrupar(sete, DIA).map((d) => d.vol);
-    m._crises = h.abalos.length;
-  }
+    m._crises = fonte === "lado" ? REDES.reduce((n, rede) => n + hs[i][rede].abalos.length, 0) : h.abalos.length;
+    m._porRede = fonte === "lado" ? Object.fromEntries(REDES.map((rede) => [rede, resumo(seteDe(hs[i][rede])).vol])) : null;
+  });
   $("[data-carregando]").hidden = true;
   tabela.definir(marcas);
   const ativas = marcas.filter((m) => m.ativa).length;
-  $("[data-resumo]").textContent = `${plural(marcas.length, "marca", "marcas")} · ${plural(ativas, "coletando", "coletando")}`;
+  const rede = fonte === "bluesky" || fonte === "youtube" ? ` · números do ${NOME_REDE[fonte]}` : fonte === "lado" ? " · menções: ● Bluesky · ■ YouTube" : "";
+  $("[data-resumo]").textContent = `${plural(marcas.length, "marca", "marcas")} · ${plural(ativas, "coletando", "coletando")}${rede}`;
 }
 
 // --- Formulário ------------------------------------------------------------------
@@ -137,4 +146,5 @@ $("[data-cancelar]").addEventListener("click", fecharForm);
 $("[data-fechar]").addEventListener("click", fecharForm);
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !painel.hidden) fecharForm(); });
 
-await carregar();
+let fonteCarregada = null;
+assinar((e) => { if (e.fonte !== fonteCarregada) { fonteCarregada = e.fonte; carregar(); } });

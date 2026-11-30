@@ -33,7 +33,11 @@ function montar(ab) {
   document.title = `Crise ${ab.id} · ${ab.estacaoNome} · SISMO`;
   $("[data-titulo]").textContent = `Crise · ${ab.estacaoNome}`;
   $("[data-selo]").innerHTML = `<span class="selo" data-s="${ab.status}">${ROTULO_STATUS[ab.status] || ab.status}</span>`;
-  $("[data-subtitulo]").innerHTML = `<span class="mono">${escapar(ab.id)}</span> · origem: ${escapar(ab.placaNome)}`;
+  const NOMES = { bluesky: "Bluesky", youtube: "YouTube" };
+  const deteccao = ab.fonte && ab.fonte !== "combinado"
+    ? ` · <span class="rede" data-rede="${ab.fonte}">detectada no ${NOMES[ab.fonte]}</span>`
+    : ab.fonteDominante ? ` · rede dominante: ${NOMES[ab.fonteDominante]}` : "";
+  $("[data-subtitulo]").innerHTML = `<span class="mono">${escapar(ab.id)}</span> · origem: ${escapar(ab.placaNome)}${deteccao}`;
 
   const fim = ab.fim || Date.now();
   kpiStrip($("[data-kpis]")).definir([
@@ -87,7 +91,7 @@ function montar(ab) {
   $("[data-relatorio]").innerHTML = traduzirRelatorio(ab.laudo || "").split(/\n{2,}/).filter(Boolean).map((p) => `<p>${escapar(p)}</p>`).join("") || '<p class="secundario">Relatório ainda não gerado.</p>';
 
   // Participação por rede: campo `participacao` (passo 5); até lá, proporção entre os posts de origem.
-  const part = ab.participacao || (() => {
+  const part = ab.participacao || (() => { // crises anteriores ao passo 5: estimativa pelos posts de origem
     const n = ab.epicentro.length;
     if (!n) return null;
     const b = ab.epicentro.filter((p) => p.fonte === "bluesky").length / n;

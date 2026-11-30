@@ -34,7 +34,7 @@ export function kpiStrip(container) {
               <span class="rede" data-rede="bluesky">BSKY</span><span class="kpi-valor num">${escapar(fmt(b.valor))}</span>
               <span class="rede" data-rede="youtube">YT</span><span class="kpi-valor num">${escapar(fmt(y.valor))}</span>
             </div>
-            <span class="kpi-variacao">diferença ${dif === null ? "—" : `${dif > 0 ? "+" : ""}${escapar(fmt(dif))}`}</span>
+            <span class="kpi-variacao">diferença ${dif === null ? "—" : escapar(it.formatoDiferenca ? it.formatoDiferenca(dif) : `${dif > 0 ? "+" : dif < 0 ? "−" : ""}${fmt(Math.abs(dif))}`)}</span>
           </div>`;
         }
         return `<div class="kpi" role="listitem">

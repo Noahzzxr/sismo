@@ -78,7 +78,7 @@ export class ErroApi extends Error {
   }
 }
 
-async function api(caminho, { metodo = "GET", corpo } = {}) {
+async function api(caminho, { metodo = "GET", corpo } = {}, tentativa = 0) {
   const r = await fetch(`/api/${caminho}`, {
     method: metodo,
     credentials: "same-origin",
@@ -88,6 +88,12 @@ async function api(caminho, { metodo = "GET", corpo } = {}) {
     },
     body: corpo ? JSON.stringify(corpo) : undefined,
   });
+  // Limite de requisições (429): espera o tempo pedido pelo servidor e tenta de novo (até 3 vezes).
+  if (r.status === 429 && tentativa < 3) {
+    const espera = (Number(r.headers.get("Retry-After")) || 2 ** tentativa) * 1000;
+    await new Promise((ok) => setTimeout(ok, Math.min(espera, 15000)));
+    return api(caminho, { metodo, corpo }, tentativa + 1);
+  }
   const dados = r.status === 204 ? null : await r.json().catch(() => ({ detail: r.statusText }));
   if (!r.ok) throw new ErroApi(r.status, dados);
   return dados;
@@ -105,8 +111,10 @@ function lembrar(chave, fn, ttl = 30000) {
 // --- Implementações ----------------------------------------------------------
 const viaApi = {
   estacoes: () => lembrar("estacoes", () => api("estacoes/")),
-  historico: (slug) => lembrar(`hist:${slug}`, () => api(`estacoes/${encodeURIComponent(slug)}/historico/`)),
-  abalos: () => lembrar("abalos", () => api("abalos/?dias=30")),
+  // `fonte` opcional ("bluesky" | "youtube"); sem ela, combinado (como antes).
+  historico: (slug, fonte = null) => lembrar(`hist:${slug}:${fonte || ""}`,
+    () => api(`estacoes/${encodeURIComponent(slug)}/historico/${fonte ? `?fonte=${fonte}` : ""}`)),
+  abalos: (fonte = null) => lembrar(`abalos:${fonte || ""}`, () => api(`abalos/?dias=30${fonte ? `&fonte=${fonte}` : ""}`)),
   abalo: (codigo) => api(`abalos/${encodeURIComponent(codigo)}/`).catch((e) => { if (e.status === 404) return null; throw e; }),
   status: () => api("status/"),
   conectar: (slug) => new CanalWS(`/ws/estacao/${encodeURIComponent(slug)}/`),
@@ -131,8 +139,8 @@ function placasGenericas(slug) {
 
 const viaSimulador = {
   estacoes: async () => sim.ESTACOES,
-  historico: async (slug) => sim.historico(slug),
-  abalos: async () => sim.todosAbalos(),
+  historico: async (slug) => sim.historico(slug), // o simulador não separa redes
+  abalos: async (fonte = null) => (fonte ? [] : sim.todosAbalos()),
   async abalo(id) {
     const ab = sim.abaloPorId(id);
     return ab && { ...ab, curva: { ...sim.curvaAbalo(ab), passoMin: 5 }, epicentro: sim.epicentro(ab), topicos: sim.topicosDoAbalo(ab) };

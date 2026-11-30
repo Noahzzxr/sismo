@@ -171,7 +171,9 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
     ],
-    "DEFAULT_THROTTLE_RATES": {"anon": "120/min", "user": "600/min"},
+    # O painel faz várias leituras por tela (no Lado a lado, uma por marca e rede): limites altos para
+    # o uso pelo navegador, mas ainda protegendo a API de abusos.
+    "DEFAULT_THROTTLE_RATES": {"anon": "600/min", "user": "1200/min"},
 }
 
 SPECTACULAR_SETTINGS = {

@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -12,6 +12,19 @@ from core.models import Station
 
 from . import painel
 from .serializers import StationSerializer
+
+
+FONTES_VALIDAS = {"bluesky", "youtube"}
+
+
+def fonte_do_pedido(request):
+    """Lê ?fonte=. Vazio ou "combinado" = None (combinado); valor inválido = erro 400."""
+    valor = (request.query_params.get("fonte") or "").strip().lower()
+    if valor in ("", "combinado"):
+        return None
+    if valor not in FONTES_VALIDAS:
+        raise ValidationError({"fonte": f'Valor inválido "{valor}". Use bluesky, youtube ou combinado.'})
+    return valor
 
 
 class StationViewSet(viewsets.ModelViewSet):
@@ -25,8 +38,9 @@ class StationViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"])
     def historico(self, request, slug=None):
-        """Painel completo da estação (30 dias): séries horárias, placas, hashtags, abalos e composição."""
-        return Response(painel.historico(self.get_object()))
+        """Painel completo da estação (30 dias): séries horárias, placas, hashtags, abalos e composição.
+        `?fonte=bluesky|youtube` restringe à rede; sem o parâmetro, combinado (comportamento original)."""
+        return Response(painel.historico(self.get_object(), fonte=fonte_do_pedido(request)))
 
     @action(detail=True, methods=["get"])
     def recentes(self, request, slug=None):
@@ -42,10 +56,12 @@ class AbalosView(APIView):
 
     def get(self, request):
         dias = int(request.query_params.get("dias", 30))
-        qs = (Quake.objects.filter(started_at__gte=timezone.now() - timedelta(days=dias), source__isnull=True)
+        qs = (Quake.objects.filter(started_at__gte=timezone.now() - timedelta(days=dias))
               .select_related("station").prefetch_related("replicas", "topics").order_by("-started_at"))
         if request.query_params.get("estacao"):
             qs = qs.filter(station__slug=request.query_params["estacao"])
+        fonte = fonte_do_pedido(request)
+        qs = qs.filter(source=fonte) if fonte else qs.filter(source__isnull=True)  # sem ?fonte=: só combinado (original)
         if request.query_params.get("status"):
             qs = qs.filter(status__in=request.query_params["status"].split(","))
         return Response([painel.abalo(q) for q in qs])

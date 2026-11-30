@@ -44,6 +44,8 @@ Convenções gerais:
 | `estacao` | `/`, `/topicos/` | slug da estação (Tópicos aceita também `todas`) |
 | `estacoes` | `/comparativo/` | slugs separados por vírgula (2 a 5) |
 | `dias` | `/laudo/<estacao>/` | `7`, `14` ou `30` |
+| `fonte` (novo front) | todas | `bluesky`, `youtube` ou `lado` (Lado a lado); ausente = Combinado |
+| `marca`, `marcas`, `periodo`, `de`, `ate`, `sel`, `termo`, `sentimento` | novo front | estado da tela (ver `static/js/app/estado.js`) |
 | `fonte` | todas | `simulador` força o modo simulador (legado; continua aceito) |
 | `modo` | todas | `simulador` força o modo simulador (forma documentada) |
 
@@ -72,9 +74,9 @@ Leitura pública; escrita exige usuário autenticado. Erros vêm como `{"detail"
 | POST | `/api/estacoes/` | **Estação** criada (201). 403 sem login; 400 com `{"campo": [...]}` | Marcas |
 | GET | `/api/estacoes/<slug>/` | **Estação** | — |
 | PATCH | `/api/estacoes/<slug>/` | **Estação** atualizada | Marcas (editar, pausar) |
-| GET | `/api/estacoes/<slug>/historico/` | **Histórico** (30 dias) | Visão geral, Marcas, Tópicos, Comparativo, Relatório |
+| GET | `/api/estacoes/<slug>/historico/?fonte=bluesky\|youtube` | **Histórico** (30 dias). Com `fonte`, só aquela rede (séries, índice, tópicos, hashtags, composição e crises detectadas nela); sem `fonte`, combinado | Visão geral, Marcas, Tópicos, Crises, Comparativo, Relatório |
 | GET | `/api/estacoes/<slug>/recentes/?segundos=240&limite=400` | lista de **Post**: os `limite` (máx. 1000) mais novos da janela, em ordem cronológica | feed da Visão geral (o WebSocket envia o mesmo ao conectar) |
-| GET | `/api/abalos/?dias=30&estacao=<slug>&status=ativo,monitorando` | lista de **Abalo** | Crises, contador |
+| GET | `/api/abalos/?dias=30&estacao=<slug>&status=ativo,monitorando&fonte=bluesky\|youtube` | lista de **Abalo**. Sem `fonte`: crises combinadas (original); com `fonte`: crises detectadas naquela rede; `fonte` inválida = 400 | Crises, contador |
 | GET | `/api/abalos/<codigo>/` | **Abalo detalhado**. 404 se não existir | Detalhe da crise |
 | GET | `/api/status/` | **Status** | barra de status das fontes (a cada 60 s) |
 
@@ -246,3 +248,4 @@ Interface que as telas usam (todas as funções são assíncronas, exceto `conec
 | 2026-11-30 | `etapa8-front-fontes` | Passo 3: novo front da Visão geral (`templates/app/visao.html`). O front antigo foi movido para `templates/legacy/` e `static/legacy/`; a antiga Sala saiu das rotas e as outras telas são servidas do legado até o passo 4. A camada de dados `static/js/dados/` continua compartilhada. |
 | 2026-11-30 | `etapa8-front-fontes` | Passo 4: Marcas, Tópicos, Crises (lista e detalhe) e Comparativo no novo front, consumindo os mesmos endpoints. Nenhum endpoint ou evento novo. Links antigos `?estacao=` e `?estacoes=` continuam aceitos (convertidos para `marca`/`marcas`). Relatórios (`/laudo/<estacao>/`) segue no legado até o passo 8. O texto do relatório da crise é traduzido para o vocabulário da interface no front (`static/js/app/vocabulario.js`). |
 | 2026-11-30 | `etapa8-front-fontes` | Passo 5 (back-end, só adições): `fonte`, `participacao`, `fonteDominante`, `notificar`, `duplicadoDe` nos abalos; `por_fonte` no `metricas.tick`; `abalos.ativos` deduplicado. `MetricWindow`, `Topic` e `Quake` ganharam `source` (vazio = combinado); `MetricWindow.objects` continua devolvendo só o combinado (`MetricWindow.todas` traz as linhas por fonte). Endpoints sem `fonte` respondem como antes. |
+| 2026-11-30 | `etapa8-front-fontes` | Passo 6: parâmetro `fonte` em `/api/estacoes/<slug>/historico/` e `/api/abalos/` (antecipado do passo 7, porque as telas precisam dele); `historico` ganhou o campo `fonte`. Limites de requisição: 600/min sem login e 1200/min com login; o front repete pedidos recusados com 429 respeitando `Retry-After`. |

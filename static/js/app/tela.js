@@ -121,3 +121,49 @@ export function crisesEstimadas(horas, limiteIndice, cooldownMin) {
   }
   return n;
 }
+
+// --- Fontes (Bluesky, YouTube, Lado a lado) ----------------------------------------------
+export const REDES = ["bluesky", "youtube"];
+export const NOME_REDE = { bluesky: "Bluesky", youtube: "YouTube" };
+export const SIGLA_REDE = { bluesky: "BSKY", youtube: "YT" };
+/** "bluesky" | "youtube" para a API; Combinado e Lado a lado = null (combinado). */
+export const fonteApi = (fonte) => (fonte === "bluesky" || fonte === "youtube" ? fonte : null);
+export const filtrarFonte = (posts, fonte) => (fonteApi(fonte) ? posts.filter((p) => p.fonte === fonte) : posts);
+
+/**
+ * Históricos necessários para a fonte escolhida:
+ * - sempre `combinado` (tópicos, crises abertas, médias da marca);
+ * - Bluesky/YouTube: `principal` = histórico só daquela rede;
+ * - Lado a lado: `bluesky` e `youtube`.
+ */
+export async function historicosPara(slug, fonte) {
+  const combinado = dados.historico(slug);
+  if (fonte === "lado") {
+    const [c, b, y] = await Promise.all([combinado, dados.historico(slug, "bluesky"), dados.historico(slug, "youtube")]);
+    return { combinado: c, principal: c, bluesky: b, youtube: y };
+  }
+  const f = fonteApi(fonte);
+  const [c, p] = await Promise.all([combinado, f ? dados.historico(slug, f) : combinado]);
+  return { combinado: c, principal: p };
+}
+
+/**
+ * Par de gráficos idênticos (BSKY | YT) para o modo Lado a lado.
+ * `criar(el, rede)` monta o gráfico de cada lado; devolve { bluesky, youtube }.
+ */
+export function parDeGraficos(container, criar) {
+  container.classList.add("par");
+  container.innerHTML = REDES.map((r) => `<div class="par-lado"><div class="par-titulo"><span class="rede" data-rede="${r}">${NOME_REDE[r]}</span></div><div data-par-${r}></div></div>`).join("");
+  return Object.fromEntries(REDES.map((r) => [r, criar(container.querySelector(`[data-par-${r}]`), r)]));
+}
+
+/** Texto do ritmo do YouTube (coleta em lotes a cada 20 min). */
+export const INTERVALO_COLETA_YT = 20 * 60e3;
+export function ritmoYoutube(status, agora = Date.now()) {
+  const ult = status?.youtube?.ultimaColeta;
+  if (!ult) return "YouTube: nenhuma coleta registrada";
+  const proxima = ult + INTERVALO_COLETA_YT;
+  const fmt = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return `YouTube: última coleta ${fmt(ult)} · ${proxima > agora ? `próxima ~${fmt(proxima)}` : "próxima coleta atrasada"}` +
+    (status.youtube.bloqueada ? " · cota do dia esgotada" : "");
+}

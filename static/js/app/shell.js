@@ -9,6 +9,9 @@ import { icone } from "./componentes/icones.js";
 import { aplicarTema, definir, FONTES, obter } from "./estado.js";
 
 const CHAVE_RECOLHIDA = "sismo.lateral";
+let ultimoStatus = null;
+/** Último /api/status/ lido (as telas usam para o ritmo do YouTube). */
+export const statusAtual = () => ultimoStatus;
 const $ = (s, el = document) => el.querySelector(s);
 
 export function iniciarShell() {
@@ -96,7 +99,12 @@ async function atualizarStatus() {
     b.querySelector(".ponto").dataset.estado = s.bluesky.aoVivo ? "vivo" : "parado";
     b.querySelector("span:last-child").textContent = s.bluesky.aoVivo ? "ao vivo" : s.bluesky.ultimoEvento ? `parado desde ${horaCurta(s.bluesky.ultimoEvento)}` : "coletor parado";
     y.querySelector(".ponto").dataset.estado = s.youtube.ultimaColeta ? "ok" : "parado";
-    y.querySelector("span:last-child").textContent = s.youtube.ultimaColeta ? `última coleta ${horaCurta(s.youtube.ultimaColeta)}` : "sem coleta";
+    // O YouTube chega em lotes (coleta a cada 20 min): mostra a última e a próxima, para não parecer quebrado.
+    const proxima = s.youtube.ultimaColeta ? s.youtube.ultimaColeta + 20 * 60e3 : null;
+    y.querySelector("span:last-child").textContent = !s.youtube.ultimaColeta ? "sem coleta"
+      : `coleta ${horaCurta(s.youtube.ultimaColeta)} · próx. ${proxima > Date.now() ? `~${horaCurta(proxima)}` : "atrasada"}`;
+    ultimoStatus = s;
+    window.dispatchEvent(new CustomEvent("sismo:status", { detail: s }));
     y.title = `Cota do YouTube hoje: ${s.youtube.cotaUsada} de ${s.youtube.cotaLimite} unidades`;
   } catch {
     b.querySelector("span:last-child").textContent = "status indisponível";

@@ -167,3 +167,26 @@ async def test_ws_metricas_com_por_fonte_e_ativos_deduplicados(estacao):
     ativos = (await com.receive_json_from(timeout=5))["dados"]
     assert ativos["total"] == 1  # combinado + por fonte da mesma estação = um acontecimento
     await com.disconnect()
+
+
+def test_api_historico_e_abalos_com_parametro_fonte(client, estacao, criar_post):
+    from analysis.metricas import recalcular_para_posts
+    posts = [criar_post(rotulo="neg", fonte="youtube"), criar_post(rotulo="pos", fonte="youtube"), criar_post(rotulo="neg", fonte="bluesky")]
+    recalcular_para_posts(posts)
+    agora = timezone.now()
+    yt = Quake.objects.create(station=estacao, source="youtube", started_at=agora, magnitude=7, peak_z=12, trigger_metric="volume")
+    comb = Quake.objects.create(station=estacao, started_at=agora, magnitude=6, peak_z=9, trigger_metric="volume")
+    soma = lambda h: sum(x["vol"] for x in h["horas"])  # noqa: E731
+    h_comb = client.get("/api/estacoes/teste/historico/").json()
+    h_yt = client.get("/api/estacoes/teste/historico/?fonte=youtube").json()
+    h_bs = client.get("/api/estacoes/teste/historico/?fonte=bluesky").json()
+    assert (soma(h_comb), soma(h_yt), soma(h_bs)) == (3, 2, 1)
+    assert (h_comb["fonte"], h_yt["fonte"]) == ("combinado", "youtube")
+    assert [a["id"] for a in h_yt["abalos"]] == [yt.code] and h_bs["abalos"] == []
+    assert [a["id"] for a in h_comb["abalos"]] == [comb.code]
+    assert h_yt["composicao"]["volume"] == 2
+    assert [a["id"] for a in client.get("/api/abalos/?fonte=youtube").json()] == [yt.code]
+    assert client.get("/api/abalos/?fonte=bluesky").json() == []
+    assert [a["id"] for a in client.get("/api/abalos/").json()] == [comb.code]
+    assert client.get("/api/abalos/?fonte=combinado").json()[0]["id"] == comb.code
+    assert client.get("/api/abalos/?fonte=twitter").status_code == 400
