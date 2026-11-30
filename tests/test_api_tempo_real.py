@@ -72,3 +72,11 @@ async def test_ws_estacao_e_alertas(estacao):
     com = WebsocketCommunicator(application, "/ws/estacao/nao-existe/")
     conectou, codigo = await com.connect()
     assert not conectou and codigo == 4404
+
+
+def test_catalogo_de_componentes_so_em_debug(client, settings, db):
+    settings.DEBUG = True
+    r = client.get("/_componentes/")
+    assert r.status_code == 200 and b"Cat\xc3\xa1logo de componentes" in r.content
+    settings.DEBUG = False
+    assert client.get("/_componentes/").status_code == 404

@@ -6,6 +6,7 @@ app_name = "dashboard"
 
 urlpatterns = [
     path("", views.sala, name="sala"),
+    path("_componentes/", views.componentes, name="componentes"),
     path("estacoes/", views.estacoes, name="estacoes"),
     path("topicos/", views.topicos, name="topicos"),
     path("abalos/", views.abalos, name="abalos"),

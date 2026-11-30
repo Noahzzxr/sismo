@@ -6,6 +6,7 @@ do simulador em JS (static/js/dados/). Na etapa 7 a mesma camada de dados do
 front passa a falar com a API REST e com o WebSocket.
 """
 from django.conf import settings
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -19,8 +20,20 @@ SECOES = [
 ]
 
 
+# Navegação do novo front (rótulos profissionais; as rotas são as mesmas de hoje).
+SECOES_APP = [
+    ("sala", "Visão geral", "dashboard:sala", "visao"),
+    ("estacoes", "Marcas", "dashboard:estacoes", "marcas"),
+    ("topicos", "Tópicos", "dashboard:topicos", "topicos"),
+    ("abalos", "Crises", "dashboard:abalos", "crises"),
+    ("comparativo", "Comparativo", "dashboard:comparativo", "comparativo"),
+    ("laudo", "Relatórios", "dashboard:laudo_indice", "relatorios"),
+]
+
+
 def _ctx(secao, **extra):
     return {
+        "secoes_app": [(k, rotulo, reverse(nome), icone) for k, rotulo, nome, icone in SECOES_APP],
         "secao": secao,
         "fonte_dados": settings.SISMO_FONTE_DADOS,
         "secoes": [(k, rotulo, reverse(nome)) for k, rotulo, nome in SECOES],
@@ -58,3 +71,10 @@ def laudo_indice(request):
 
 def laudo(request, estacao):
     return render(request, "dashboard/laudo.html", _ctx("laudo", estacao=estacao))
+
+
+def componentes(request):
+    """Catálogo dos componentes do novo front. Existe só com DEBUG=True."""
+    if not settings.DEBUG:
+        raise Http404
+    return render(request, "app/componentes.html", _ctx("componentes"))
