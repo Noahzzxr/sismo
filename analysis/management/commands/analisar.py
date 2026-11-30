@@ -33,7 +33,7 @@ class Command(BaseCommand):
         if topicos:
             descobrir_topicos(estacao)
             for st in Station.objects.filter(active=True, **({"slug": estacao} if estacao else {})):
-                ultimos = Topic.objects.filter(station=st).order_by("-window_end", "-volume")
+                ultimos = Topic.objects.filter(station=st, source__isnull=True).order_by("-window_end", "-volume")
                 if ultimos:
                     fim = ultimos[0].window_end
                     for t in ultimos.filter(window_end=fim):

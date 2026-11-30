@@ -114,6 +114,19 @@ com zero à esquerda; hashtags ganham `#`; `sensibilidade` vai de 1,0 a 6,0; `co
 ```
 Sem tópico calculado ainda, `placa` é `null` e `placaNome`/`placaTermos` vêm dos termos do próprio epicentro.
 
+Campos adicionados no passo 5 (separação por fonte):
+```json
+{ "fonte": "combinado|bluesky|youtube", "participacao": { "bluesky": 0.82, "youtube": 0.18 }, "fonteDominante": "bluesky" }
+```
+- `fonte` = rede em que o abalo foi detectado; `combinado` = detecção sobre todas as redes (comportamento original).
+- `participacao` = proporção das menções de cada rede no período do abalo (`null` em abalos anteriores ao passo 5).
+- Sem o parâmetro `fonte`, `/api/abalos/` e o `historico` listam **só abalos combinados**, como antes.
+  Abalos por fonte continuam acessíveis pelo código em `/api/abalos/<codigo>/`.
+
+Nos eventos `abalo.novo` e `abalo.atualizado` (WebSocket), além dos campos acima:
+`notificar` (bool) e `duplicadoDe` (código ou `null`). `notificar: false` significa que o mesmo
+acontecimento já foi notificado pelo abalo gêmeo (combinado × por fonte) e o front não deve exibir aviso.
+
 **Abalo detalhado** (`/api/abalos/<codigo>/`) = Abalo +
 ```json
 { "curva": { "pontos": [ { "t": 0, "vol": 3, "neg": 0.33 } ], "base": 0.5, "limite": 3.0, "passoMin": 15 },
@@ -181,12 +194,18 @@ Fechamento com código **4404** = estação inexistente (o cliente não tenta re
 `volume`, `taxaNeg`, `z` e `magnitude` são dos últimos 15 min; `porMinuto` é dos últimos 60 s;
 `composicao` é `null` sem posts classificados.
 
+Campo adicionado no passo 5: `por_fonte` = a mesma leitura separada por rede (todos os campos acima continuam):
+```json
+"por_fonte": { "bluesky": { "volume": 1, "taxaNeg": 0.0, "z": 0.0, "magnitude": 0.0, "baseVolume": 0.5, "baseTaxaNeg": 0.3 },
+               "youtube": { … } }
+```
+
 ### `ws/alertas/` (global, aberto em todas as telas)
 
 | Evento | `dados` |
 |---|---|
 | `conexao` | `{estado: "aberta", modo: "push" \| "polling"}` |
-| `abalos.ativos` | `{total, abalos: [Abalo]}` (ao conectar e após cada mudança) |
+| `abalos.ativos` | `{total, abalos: [Abalo]}` (ao conectar e após cada mudança). Desde o passo 5, um abalo por fonte só entra se a estação não tiver um abalo combinado aberto (um acontecimento conta uma vez). |
 | `abalo.novo` | igual ao do canal da estação |
 | `abalo.atualizado` | igual ao do canal da estação |
 
@@ -226,3 +245,4 @@ Interface que as telas usam (todas as funções são assíncronas, exceto `conec
 | 2026-11-30 | `etapa8-front-fontes` | Passo 3: campos novos `horas[].eng` e `horas[].indice` no histórico; parâmetro `limite` em `recentes` e correção para devolver os posts **mais novos** da janela (antes, com janelas grandes, vinham os mais antigos); `?modo=simulador`. |
 | 2026-11-30 | `etapa8-front-fontes` | Passo 3: novo front da Visão geral (`templates/app/visao.html`). O front antigo foi movido para `templates/legacy/` e `static/legacy/`; a antiga Sala saiu das rotas e as outras telas são servidas do legado até o passo 4. A camada de dados `static/js/dados/` continua compartilhada. |
 | 2026-11-30 | `etapa8-front-fontes` | Passo 4: Marcas, Tópicos, Crises (lista e detalhe) e Comparativo no novo front, consumindo os mesmos endpoints. Nenhum endpoint ou evento novo. Links antigos `?estacao=` e `?estacoes=` continuam aceitos (convertidos para `marca`/`marcas`). Relatórios (`/laudo/<estacao>/`) segue no legado até o passo 8. O texto do relatório da crise é traduzido para o vocabulário da interface no front (`static/js/app/vocabulario.js`). |
+| 2026-11-30 | `etapa8-front-fontes` | Passo 5 (back-end, só adições): `fonte`, `participacao`, `fonteDominante`, `notificar`, `duplicadoDe` nos abalos; `por_fonte` no `metricas.tick`; `abalos.ativos` deduplicado. `MetricWindow`, `Topic` e `Quake` ganharam `source` (vazio = combinado); `MetricWindow.objects` continua devolvendo só o combinado (`MetricWindow.todas` traz as linhas por fonte). Endpoints sem `fonte` respondem como antes. |

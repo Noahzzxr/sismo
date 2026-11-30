@@ -75,10 +75,11 @@ function iniciarAlertas() {
   canal.on("abalos.ativos", (d) => { contador(d.total); window.dispatchEvent(new CustomEvent("sismo:crises-ativas", { detail: d })); });
   const link = (ab) => `/abalos/${encodeURIComponent(ab.id)}/`;
   canal.on("abalo.novo", (ab) => {
-    avisar({ titulo: `Crise detectada · ${ab.estacaoNome}`, texto: `Índice ${mag(ab.magnitude).replace(".", ",")} · ${ab.placaNome}`, link: link(ab), linkTexto: "Ver crise", grave: true });
+    if (ab.notificar !== false) avisar({ titulo: `Crise detectada · ${ab.estacaoNome}`, texto: `Índice ${mag(ab.magnitude).replace(".", ",")} · ${ab.placaNome}`, link: link(ab), linkTexto: "Ver crise", grave: true });
     window.dispatchEvent(new CustomEvent("sismo:abalo", { detail: ab }));
   });
   canal.on("abalo.atualizado", (ab) => {
+    if (ab.notificar === false) { window.dispatchEvent(new CustomEvent("sismo:abalo", { detail: ab })); return; }
     if (ab.evento === "replica") avisar({ titulo: `Pico secundário · ${ab.estacaoNome}`, texto: `Crise ${ab.id} voltou a subir`, link: link(ab), linkTexto: "Ver crise", grave: true });
     if (ab.evento === "encerrado") avisar({ titulo: `Crise encerrada · ${ab.estacaoNome}`, texto: `${ab.id} voltou ao normal`, link: link(ab), linkTexto: "Ver relatório" });
     window.dispatchEvent(new CustomEvent("sismo:abalo", { detail: ab }));

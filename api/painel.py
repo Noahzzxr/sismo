@@ -14,8 +14,8 @@ from django.utils import timezone
 
 from alerts.models import Quake
 from analysis import tendencias
-from analysis.metricas import JANELA
-from analysis.models import MetricWindow, Sentiment, Topic
+from analysis.metricas import JANELA, combinadas, da_fonte
+from analysis.models import Sentiment, Topic
 from analysis.preprocessamento import preprocessar
 from analysis.sismologia import impacto
 from core.models import Station
@@ -93,6 +93,10 @@ def abalo(q: Quake):
         "volPico": q.volume_peak, "volMedia": round(q.volume_baseline, 2), "unidadeVol": "em 15 minutos",
         "replicas": [{"t": ms(r.occurred_at), "magnitude": round(r.magnitude, 1)} for r in q.replicas.all()],
         "laudo": q.report,
+        # Campos adicionados no passo 5 (separação por fonte):
+        "fonte": q.source or "combinado",
+        "participacao": q.participation or None,
+        "fonteDominante": q.dominant_source,
     }
 
 
@@ -109,7 +113,7 @@ def quake_por_codigo(codigo):
 def curva_abalo(q: Quake):
     ini = q.started_at - 2 * HORA
     fim = min(timezone.now(), (q.ended_at or timezone.now()) + 4 * HORA)
-    janelas = {w.window_start: w for w in MetricWindow.objects.filter(station=q.station, window_start__gte=ini, window_start__lte=fim)}
+    janelas = {w.window_start: w for w in da_fonte(q.source).filter(station=q.station, window_start__gte=ini, window_start__lte=fim)}
     pontos, t = [], ini.replace(minute=ini.minute - ini.minute % 15, second=0, microsecond=0)
     while t <= fim:
         w = janelas.get(t)
@@ -129,7 +133,8 @@ def epicentro(q: Quake):
 
 def topicos_do_abalo(q: Quake):
     ids = list(q.epicenter.values_list("id", flat=True))
-    contagem = Counter(Topic.objects.filter(posttopic__post__in=ids).values_list("id", flat=True)) if ids else Counter()
+    mesma_fonte = {"source": q.source} if q.source else {"source__isnull": True}
+    contagem = Counter(Topic.objects.filter(posttopic__post__in=ids, **mesma_fonte).values_list("id", flat=True)) if ids else Counter()
     topicos = list(q.topics.all()) or list(Topic.objects.filter(id__in=contagem))
     if not topicos:  # tópicos ainda não recalculados: termos do próprio epicentro
         _, nome, termos = _placa_principal(q)
@@ -159,7 +164,7 @@ def _serie_diaria(posts, termos, inicio, dias=30):
 
 
 def placas(st: Station, agora):
-    ultimo = Topic.objects.filter(station=st).order_by("-window_end").values_list("window_end", flat=True).first()
+    ultimo = Topic.objects.filter(station=st, source__isnull=True).order_by("-window_end").values_list("window_end", flat=True).first()
     if not ultimo:
         return []
     inicio = (agora - timedelta(days=29)).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -171,7 +176,7 @@ def placas(st: Station, agora):
         tokens |= {f"{a} {b}" for a, b in zip(prep.tokens, prep.tokens[1:])}
         docs.append((criado, tokens))
     saida = []
-    for t in Topic.objects.filter(station=st, window_end=ultimo).order_by("-volume"):
+    for t in Topic.objects.filter(station=st, window_end=ultimo, source__isnull=True).order_by("-volume"):
         termos = [x["term"] for x in t.terms[:3]]
         serie = _serie_diaria(docs, termos, inicio)
         media7 = sum(serie[22:29]) / 7
@@ -202,7 +207,7 @@ def indice_por_hora(st: Station, inicio, n_horas):
     origem = inicio - timedelta(days=DIAS_BASE)
     total = int((inicio + n_horas * HORA - origem) / passo)
     vol, neg, cls = [0] * total, [0] * total, [0] * total
-    for w in MetricWindow.objects.filter(station=st, window_start__gte=origem, window_start__lt=origem + total * passo):
+    for w in combinadas().filter(station=st, window_start__gte=origem, window_start__lt=origem + total * passo):
         k = int((w.window_start - origem) / passo)
         vol[k], neg[k], cls[k] = w.volume, w.neg_count, w.pos_count + w.neu_count + w.neg_count
     acum_neg, acum_cls = [0], [0]
@@ -249,7 +254,7 @@ def historico(st: Station, dias=30):
     inicio = hora_atual - (n - 1) * HORA
     por_hora = defaultdict(lambda: [0, 0, 0, 0])  # vol, pos, neg, classificados
     eng_hora = defaultdict(int)
-    for w in MetricWindow.objects.filter(station=st, window_start__gte=inicio):
+    for w in combinadas().filter(station=st, window_start__gte=inicio):
         h = w.window_start.replace(minute=0)
         c = por_hora[h]
         c[0] += w.volume; c[1] += w.pos_count; c[2] += w.neg_count; c[3] += w.pos_count + w.neu_count + w.neg_count
@@ -267,7 +272,7 @@ def historico(st: Station, dias=30):
     for h, c in por_hora.items():
         soma_hora[timezone.localtime(h).hour] += c[0]
 
-    quakes = list(Quake.objects.filter(station=st, started_at__gte=inicio).select_related("station").prefetch_related("replicas", "topics"))
+    quakes = list(Quake.objects.filter(station=st, started_at__gte=inicio, source__isnull=True).select_related("station").prefetch_related("replicas", "topics"))
     horas = []
     for i in range(n):
         t = inicio + i * HORA

@@ -20,6 +20,10 @@ class Quake(models.Model):
         NEG_RATE = "neg_rate", "taxa de negativos"
 
     station = models.ForeignKey(Station, verbose_name="estação", on_delete=models.CASCADE, related_name="quakes")
+    source = models.CharField(
+        "fonte", max_length=10, choices=[("bluesky", "Bluesky"), ("youtube", "YouTube")], null=True, blank=True, db_index=True,
+        help_text="Vazio = detectado no combinado (todas as redes). Preenchido = detecção por fonte (QUAKE_PER_SOURCE).",
+    )
     started_at = models.DateTimeField("início", db_index=True)
     ended_at = models.DateTimeField("fim", null=True, blank=True)
     magnitude = models.FloatField("magnitude", help_text="0 a 10: M = min(10, 2,6 · ln(1 + z)).")
@@ -39,6 +43,10 @@ class Quake(models.Model):
     epicenter = models.ManyToManyField(Post, verbose_name="epicentro", blank=True, related_name="epicenter_of")
     topics = models.ManyToManyField(Topic, verbose_name="tópicos envolvidos", blank=True, related_name="quakes")
     report = models.TextField("laudo", blank=True)
+    participation = models.JSONField(
+        "participação por fonte", default=dict, blank=True,
+        help_text='Proporção das menções de cada rede no período do abalo, ex.: {"bluesky": 0.82, "youtube": 0.18}.',
+    )
     updated_at = models.DateTimeField("atualizado em", auto_now=True)
 
     class Meta:
@@ -53,6 +61,13 @@ class Quake(models.Model):
     def code(self):
         """Código do boletim, ex.: AB-01-261130-0042."""
         return f"AB-{self.station.code}-{self.started_at:%y%m%d}-{self.pk or 0:04d}"
+
+    @property
+    def dominant_source(self):
+        """Rede com maior participação (ou a própria fonte, num abalo por fonte)."""
+        if self.participation:
+            return max(self.participation, key=self.participation.get)
+        return self.source
 
     @property
     def duration(self):

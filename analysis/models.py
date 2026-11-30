@@ -4,6 +4,9 @@ from django.db import models
 from core.models import Station
 from sources.models import Post
 
+# Fonte de uma linha agregada: None = combinado (todas as redes, comportamento original).
+FONTES = [("bluesky", "Bluesky"), ("youtube", "YouTube")]
+
 
 class Sentiment(models.Model):
     """Classificação de sentimento de um post."""
@@ -34,6 +37,8 @@ class Topic(models.Model):
     """Placa tectônica: tópico descoberto por TF-IDF + NMF numa janela de tempo."""
 
     station = models.ForeignKey(Station, verbose_name="estação", on_delete=models.CASCADE, related_name="topics")
+    source = models.CharField("fonte", max_length=10, choices=FONTES, null=True, blank=True, db_index=True,
+                              help_text="Vazio = tópicos de todas as redes (combinado).")
     label = models.CharField("rótulo", max_length=120, help_text="Os 3 termos de maior peso: 'entrega · atraso · pedido'.")
     terms = models.JSONField("termos-chave", default=list, help_text="[{'term': 'entrega', 'weight': 0.42}, ...]")
     window_start = models.DateTimeField("início da janela", db_index=True)
@@ -71,10 +76,26 @@ class PostTopic(models.Model):
         constraints = [models.UniqueConstraint(fields=["post", "topic"], name="post_topico_unico")]
 
 
+class CombinadoManager(models.Manager):
+    """
+    Gerenciador padrão de MetricWindow: só as linhas combinadas (source vazio).
+    Mantém o comportamento anterior ao passo 5 para todo código existente
+    (ex.: .get(station, window_start) continua achando uma linha só).
+    """
+
+    def get_queryset(self):
+        return super().get_queryset().filter(source__isnull=True)
+
+
 class MetricWindow(models.Model):
     """Agregado de 15 minutos por estação: base das séries e da detecção de abalos."""
 
+    objects = CombinadoManager()   # combinado (padrão, retrocompatível)
+    todas = models.Manager()       # combinado + linhas por fonte
+
     station = models.ForeignKey(Station, verbose_name="estação", on_delete=models.CASCADE, related_name="metric_windows")
+    source = models.CharField("fonte", max_length=10, choices=FONTES, null=True, blank=True,
+                              help_text="Vazio = todas as redes (combinado).")
     window_start = models.DateTimeField("início da janela")
     volume = models.PositiveIntegerField("volume", default=0)
     pos_count = models.PositiveIntegerField("positivos", default=0)
@@ -87,10 +108,17 @@ class MetricWindow(models.Model):
         verbose_name = "janela de métricas"
         verbose_name_plural = "janelas de métricas"
         ordering = ["-window_start"]
-        constraints = [models.UniqueConstraint(fields=["station", "window_start"], name="janela_unica_por_estacao")]
+        # Uma linha combinada (source vazio) e uma por fonte para cada janela.
+        # Duas restrições porque NULL não é comparado como igual em índices únicos.
+        constraints = [
+            models.UniqueConstraint(fields=["station", "window_start"], condition=models.Q(source__isnull=True),
+                                    name="janela_unica_por_estacao"),
+            models.UniqueConstraint(fields=["station", "window_start", "source"], condition=models.Q(source__isnull=False),
+                                    name="janela_unica_por_estacao_fonte"),
+        ]
 
     def __str__(self):
-        return f"{self.station.name} {self.window_start:%d/%m %H:%M} ({self.volume})"
+        return f"{self.station.name} {self.window_start:%d/%m %H:%M} {self.source or 'combinado'} ({self.volume})"
 
     @property
     def neg_rate(self):

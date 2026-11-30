@@ -186,6 +186,8 @@ SENTIMENT_BACKEND = env("SENTIMENT_BACKEND")  # "pysentimiento" | "textblob"
 # Fonte de dados do painel: "api" (dados reais) ou "simulador" (reserva para
 # apresentação). Também pode ser forçada pela URL: ?fonte=simulador
 SISMO_FONTE_DADOS = env("SISMO_FONTE_DADOS", default="api")
+# Detecção de abalos também por fonte (Bluesky e YouTube separados), além do combinado.
+QUAKE_PER_SOURCE = env.bool("QUAKE_PER_SOURCE", default=True)
 AUTHOR_HASH_SALT = env("AUTHOR_HASH_SALT")
 
 YOUTUBE_API_KEY = env("YOUTUBE_API_KEY")

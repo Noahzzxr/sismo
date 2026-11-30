@@ -30,6 +30,7 @@ const TROCAS = [
 // Concordância depois da troca (crise é feminino; pico secundário é masculino).
 const CONCORDANCIA = [
   [/(Crise com índice [^.]*?) registrado\b/g, "$1 registrada"],
+  [/\bCrise detectado\b/g, "Crise detectada"],
   [/picos? secundários?, a maior de magnitude/g, (m) => m.replace("a maior de magnitude", "o maior com índice")],
   [/\bde magnitude\b/g, "com índice"],
 ];

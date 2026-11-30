@@ -41,6 +41,7 @@ if (MODO === "simulador") {
   });
   canal.on("abalos.ativos", (d) => definirAbalosAtivos(d.total));
   canal.on("abalo.novo", (ab) => {
+    if (ab.notificar === false) return; // deduplicado (mesmo acontecimento já notificado)
     tremer();
     carimbar(ab);
     avisar({ rotulo: `Abalo · estação ${ab.estacaoNome}`, grave: true,

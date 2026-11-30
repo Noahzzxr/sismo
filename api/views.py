@@ -42,7 +42,7 @@ class AbalosView(APIView):
 
     def get(self, request):
         dias = int(request.query_params.get("dias", 30))
-        qs = (Quake.objects.filter(started_at__gte=timezone.now() - timedelta(days=dias))
+        qs = (Quake.objects.filter(started_at__gte=timezone.now() - timedelta(days=dias), source__isnull=True)
               .select_related("station").prefetch_related("replicas", "topics").order_by("-started_at"))
         if request.query_params.get("estacao"):
             qs = qs.filter(station__slug=request.query_params["estacao"])

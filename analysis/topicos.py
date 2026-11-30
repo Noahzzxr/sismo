@@ -48,18 +48,21 @@ def escolher_k(n):
 JANELAS_HORAS = (24, 72, 168)  # janela adaptativa para estações de baixo volume
 
 
-def descobrir(station: Station, agora=None):
+def descobrir(station: Station, agora=None, fonte=None):
     """
     Usa as últimas 24 h; se não houver posts suficientes, amplia para 72 h e
     depois 7 dias (a janela usada fica registrada em window_start).
+    `fonte` (bluesky/youtube) descobre tópicos só daquela rede; None = combinado.
     """
+    filtro_fonte = {"source": fonte} if fonte else {"source__isnull": True}
     agora = agora or timezone.now()
     fim = agora.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     marca = station.brand_stopwords()
     for horas in JANELAS_HORAS:
         inicio = fim - timedelta(hours=horas)
         posts = list(
-            Post.objects.filter(station=station, created_at__gte=inicio, created_at__lt=fim).select_related("sentiment")
+            Post.objects.filter(station=station, created_at__gte=inicio, created_at__lt=fim, **({"source": fonte} if fonte else {}))
+            .select_related("sentiment")
         )
         docs, validos = [], []
         for p in posts:
@@ -70,7 +73,7 @@ def descobrir(station: Station, agora=None):
         if len(validos) >= MIN_POSTS:
             break
     if len(validos) < MIN_POSTS:
-        log.info("topicos_pulados estacao=%s posts=%s (mínimo %s em 7 dias)", station.slug, len(validos), MIN_POSTS)
+        log.info("topicos_pulados estacao=%s fonte=%s posts=%s (mínimo %s em 7 dias)", station.slug, fonte or "combinado", len(validos), MIN_POSTS)
         return []
 
     vetorizador = TfidfVectorizer(
@@ -89,7 +92,7 @@ def descobrir(station: Station, agora=None):
     W = nmf.fit_transform(X)
     H = nmf.components_
 
-    anteriores = list(Topic.objects.filter(station=station, window_end__lt=fim, window_end__gte=fim - timedelta(hours=3))
+    anteriores = list(Topic.objects.filter(station=station, window_end__lt=fim, window_end__gte=fim - timedelta(hours=3), **filtro_fonte)
                       .order_by("-window_end"))
     if anteriores:
         ultima = anteriores[0].window_end
@@ -97,7 +100,7 @@ def descobrir(station: Station, agora=None):
 
     criados = []
     with transaction.atomic():
-        Topic.objects.filter(station=station, window_end=fim).delete()  # reprocessamento idempotente
+        Topic.objects.filter(station=station, window_end=fim, **filtro_fonte).delete()  # reprocessamento idempotente
         atribuicao = W.argmax(axis=1)
         forca = W.max(axis=1)
         for j in range(k):
@@ -115,12 +118,12 @@ def descobrir(station: Station, agora=None):
             if anterior and cosseno(vetor, anterior.term_vector()) < SIMILARIDADE_MINIMA:
                 anterior = None
             topico = Topic.objects.create(
-                station=station, label=" · ".join(t["term"] for t in termos[:3]), terms=termos,
+                station=station, source=fonte, label=" · ".join(t["term"] for t in termos[:3]), terms=termos,
                 window_start=inicio, window_end=fim, volume=len(membros),
                 avg_sentiment=round(float(np.mean(scores)), 4) if scores else 0.0,
                 previous=anterior, growth=(len(membros) / anterior.volume - 1) if anterior and anterior.volume else None,
             )
             PostTopic.objects.bulk_create([PostTopic(post=validos[i], topic=topico, weight=round(float(W[i, j]), 4)) for i in membros])
             criados.append(topico)
-    log.info("topicos estacao=%s janela=%sh posts=%s k=%s rotulos=%s", station.slug, horas, len(validos), k, [t.label for t in criados])
+    log.info("topicos estacao=%s fonte=%s janela=%sh posts=%s k=%s rotulos=%s", station.slug, fonte or "combinado", horas, len(validos), k, [t.label for t in criados])
     return criados
