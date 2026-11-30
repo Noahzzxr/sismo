@@ -210,13 +210,14 @@ function render(e) {
   // KPIs
   const serieDe = (k) => naJanela(k === "indice" ? hist.horas : base, de, ate).map((h) => (k === "neg" ? h.neg : h[k] || 0));
   const emAlta = hist.placas.slice().sort((a, b) => b.crescimento - a.crescimento)[0];
+  const limite = magnitudeDeZ(est.sensibilidade);
   const indiceKpi = e.selecao ? atual.indiceMax : (indiceAtual ?? hist.horas.at(-1)?.indice ?? 0);
   kpis.definir([
     { rotulo: "Menções", valor: atual.vol, formato: int, variacao: temAnterior ? variacao(atual.vol, anterior.vol) : null, serie: serieDe("vol") },
     { rotulo: "% negativo", valor: atual.taxaNeg, formato: (v) => (v === null ? "—" : pct(v, 1)),
       variacao: temAnterior && anterior.taxaNeg ? variacao(atual.taxaNeg, anterior.taxaNeg) : null, serie: serieDe("neg") },
     { rotulo: `${e.selecao ? "Índice de crise máx." : "Índice de crise atual"}${filtrando ? " (marca)" : ""}`, valor: indiceKpi, formato: fmtIndice,
-      variacao: null, serie: serieDe("indice") },
+      detalhe: `limite de alerta ${fmtIndice(limite)}`, serie: serieDe("indice") },
     { rotulo: "Engajamento", valor: atual.eng, formato: int, variacao: temAnterior ? variacao(atual.eng, anterior.eng) : null, serie: serieDe("eng") },
     emAlta
       ? { rotulo: "Tópico em alta", valor: emAlta.nome, texto: true, detalhe: `${sinal(emAlta.crescimento)} vs. média de 7 dias` }
@@ -227,7 +228,6 @@ function render(e) {
   const indicePorHora = new Map(hist.horas.map((h) => [h.t, h.indice ?? 0]));
   const linhas = horasPeriodo.map((h) => ({ t: h.t, neg: h.vol * h.neg, pos: h.vol * (h.pos ?? 0), neu: Math.max(0, h.vol * (1 - h.neg - (h.pos ?? 0))), indice: indicePorHora.get(h.t) ?? 0 }));
   const faixas = hist.abalos.map((a) => ({ de: a.inicio, ate: a.fim || Date.now(), rotulo: `${a.id} · ${fmtIndice(a.magnitude)}` }));
-  const limite = magnitudeDeZ(est.sensibilidade);
   serieVolume.definir(linhas, { dominioX: periodo, faixas, selecao: e.selecao });
   serieIndice.definir(linhas, { dominioX: periodo, faixas, selecao: e.selecao, limiar: { valor: limite, rotulo: `limite ${fmtIndice(limite)}` } });
 

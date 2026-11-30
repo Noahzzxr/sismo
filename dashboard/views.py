@@ -4,10 +4,10 @@ Views das telas do SISMO.
 As telas são "cascas": o conteúdo é montado no navegador pela camada de dados
 em static/js/dados/fonte.js (API REST + WebSocket, ou simulador de reserva).
 
-Transição de front (branch etapa8-front-fontes): a Visão geral já usa o novo
-front (templates/app/); as demais telas ainda são servidas a partir do front
-legado (templates/legacy/, static/legacy/) até serem refeitas no passo 4.
-A antiga Sala do Sismógrafo (templates/legacy/sala.html) ficou fora das rotas.
+Transição de front (branch etapa8-front-fontes): todas as telas usam o novo
+front (templates/app/), exceto Relatórios (/laudo/), servido do front legado
+(templates/legacy/, static/legacy/) até ser refeito no passo 8. As demais
+telas legadas ficaram fora das rotas.
 """
 from django.conf import settings
 from django.http import Http404
@@ -50,23 +50,23 @@ def sala(request):
 
 
 def estacoes(request):
-    return render(request, "legacy/estacoes.html", _ctx("estacoes"))
+    return render(request, "app/marcas.html", _ctx("estacoes"))
 
 
 def topicos(request):
-    return render(request, "legacy/topicos.html", _ctx("topicos"))
+    return render(request, "app/topicos.html", _ctx("topicos"))
 
 
 def abalos(request):
-    return render(request, "legacy/abalos.html", _ctx("abalos"))
+    return render(request, "app/crises.html", _ctx("abalos"))
 
 
 def abalo_detalhe(request, abalo_id):
-    return render(request, "legacy/abalo_detalhe.html", _ctx("abalos", abalo_id=abalo_id))
+    return render(request, "app/crise_detalhe.html", _ctx("abalos", abalo_id=abalo_id))
 
 
 def comparativo(request):
-    return render(request, "legacy/comparativo.html", _ctx("comparativo"))
+    return render(request, "app/comparativo.html", _ctx("comparativo"))
 
 
 def laudo_indice(request):

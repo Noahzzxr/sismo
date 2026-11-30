@@ -54,12 +54,12 @@ export function barraFiltros(container, { marcas = [], mostrarMarca = true, most
   const sel = container.querySelector("[data-marca]");
   sel?.addEventListener("change", () => definir({ marca: sel.value }, { historico: "push" }));
 
-  const fonte = mostrarFonte && segmentado(container.querySelector("[data-fonte]"),
+  const fonte = !mostrarFonte ? null : segmentado(container.querySelector("[data-fonte]"),
     FONTES.map((f, i) => ({ valor: f, rotulo: ROTULO_FONTE[f], html: `${ROTULOS_REDE[f]} <kbd>${i + 1}</kbd>`, titulo: `${ROTULO_FONTE[f]} (tecla ${i + 1})` })),
     obter().fonte, (v) => definir({ fonte: v }, { historico: "push" }), { rotulo: "Fonte dos dados" });
 
   const pop = container.querySelector("[data-custom]");
-  const periodo = mostrarPeriodo && segmentado(container.querySelector("[data-periodo]"),
+  const periodo = !mostrarPeriodo ? null : segmentado(container.querySelector("[data-periodo]"),
     [...Object.keys(PERIODOS).map((p) => ({ valor: p, rotulo: ROTULO_PERIODO[p] })), { valor: "custom", rotulo: "Personalizado", html: icone("calendario") + " Personalizado" }],
     obter().periodo, (v) => {
       if (v === "custom") { abrirCustom(); return; }

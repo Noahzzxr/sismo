@@ -43,7 +43,7 @@ export function kpiStrip(container) {
             <span class="kpi-valor ${it.texto ? "kpi-valor-texto" : "num"}">${escapar(fmt(it.valor))}</span>
             ${it.serie ? sparkline(it.serie, { largura: 64, altura: 22 }) : ""}
           </div>
-          ${it.texto ? `<span class="kpi-variacao">${escapar(it.detalhe || "")}</span>` : variacaoTexto(it.variacao)}
+          ${it.texto || it.detalhe ? `<span class="kpi-variacao">${escapar(it.detalhe || "")}</span>` : "variacao" in it ? variacaoTexto(it.variacao) : ""}
         </div>`;
       }).join("");
     },

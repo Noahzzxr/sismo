@@ -34,7 +34,7 @@ export function formatarInstante(t, intervaloMs) {
   return intervaloMs > 2 * 864e5 ? `${formatarDia(t)} ${formatarHora(t)}` : formatarHora(t);
 }
 /** Ticks em intervalos "redondos": horas para até 2 dias, dias acima disso (sem datas repetidas). */
-function intervaloTicks(span, largura) {
+export function intervaloTicks(span, largura) {
   const max = Math.max(3, Math.floor(largura / 80));
   if (span <= 2 * 864e5) {
     const h = [1, 2, 3, 6, 12].find((n) => span / (n * 3600e3) <= max) || 24;
@@ -48,7 +48,7 @@ const duracao = () => (window.matchMedia("(prefers-reduced-motion: reduce)").mat
 export function serieTemporal(container, {
   altura = 220, tipo = "linhas", camadas = [], formatoY = (v) => int(v), formatoLeitura = null, limiar = null,
   brush = true, aoSelecionar = null, grupo = "tela", rotulosDiretos = true, descricao = "",
-  margem = {}, eixoX = true, dominioY = null,
+  margem = {}, eixoX = true, dominioY = null, pontos = false,
 } = {}) {
   container.classList.add("grafico");
   container.setAttribute("role", "img");
@@ -151,6 +151,15 @@ export function serieTemporal(container, {
         .attr("stroke-dasharray", (c) => (c.tracejada ? "5 3" : null))
         .transition().duration(dur).attr("d", linha);
       sel.exit().remove();
+    }
+
+    // Pontos (séries esparsas: valores isolados entre lacunas também aparecem).
+    gDados.selectAll("circle").remove();
+    if (pontos && tipo !== "empilhado") {
+      for (const c of camadas) {
+        gDados.selectAll(null).data(dados.filter((d) => Number.isFinite(d[c.chave]))).join("circle")
+          .attr("cx", (d) => x(d.t)).attr("cy", (d) => y(d[c.chave])).attr("r", 2.6).style("fill", c.cor || "var(--grafico-1)");
+      }
     }
 
     // Limiar.
