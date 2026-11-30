@@ -1,5 +1,5 @@
 /** Cabeçalho: relógio, alavanca de turno, LEDs das fontes e contador de abalos. */
-import { hora, horaCurta } from "../dados/formato.js";
+import { hora, horaCurta } from "../../../js/dados/formato.js";
 import { odometro } from "./odometro.js";
 
 const $ = (s) => document.querySelector(s);

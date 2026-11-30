@@ -1,10 +1,10 @@
 /** Laudo de período: página de jornal imprimível com gráficos e conclusões automáticas. */
 import { carregando, esperar } from "../componentes/efeitos.js";
 import { helicorder, teclas } from "../componentes/instrumentos.js";
-import { dados } from "../dados/fonte.js";
-import { dataCurta, dataExtenso, dataHora, dec, diaMes, escapar, int, mag, marca, pct, sinalPct } from "../dados/formato.js";
-import { DIA } from "../dados/sim.js";
-import { conclusoesPeriodo } from "../dados/textos.js";
+import { dados } from "../../../js/dados/fonte.js";
+import { dataCurta, dataExtenso, dataHora, dec, diaMes, escapar, int, mag, marca, pct, sinalPct } from "../../../js/dados/formato.js";
+import { DIA } from "../../../js/dados/sim.js";
+import { conclusoesPeriodo } from "../../../js/dados/textos.js";
 
 const d3 = window.d3;
 const $ = (s, el = document) => el.querySelector(s);

@@ -77,6 +77,10 @@ export function definir(parcial, { historico = "replace" } = {}) {
   for (const [k, v] of Object.entries(parcial)) {
     if (JSON.stringify(novo[k]) !== JSON.stringify(v)) { novo[k] = v; mudou.add(k); }
   }
+  // Termo e sentimento pertencem à marca: trocar de marca limpa os dois.
+  if (mudou.has("marca") && estado.marca) {
+    for (const k of ["termo", "sentimento"]) if (!(k in parcial) && novo[k]) { novo[k] = null; mudou.add(k); }
+  }
   // Trocar período ou marca invalida a seleção feita com brush.
   if ((mudou.has("periodo") || mudou.has("de") || mudou.has("ate") || mudou.has("marca")) && !("selecao" in parcial) && novo.selecao) {
     novo.selecao = null; mudou.add("selecao");

@@ -1,5 +1,5 @@
 /** Pequenos gráficos D3 compartilhados entre telas. */
-import { dataCurta } from "../dados/formato.js";
+import { dataCurta } from "../../../js/dados/formato.js";
 
 const d3 = window.d3;
 

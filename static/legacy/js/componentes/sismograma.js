@@ -8,7 +8,7 @@
  * uma oscilação amortecida. A grade verde é desenhada no próprio papel e
  * corre junto com ele.
  */
-import { escapar, fonteCurta, hora } from "../dados/formato.js";
+import { escapar, fonteCurta, hora } from "../../../js/dados/formato.js";
 import { cor } from "./cabecalho.js";
 import { dica, movimentoReduzido } from "./efeitos.js";
 

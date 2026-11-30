@@ -3,8 +3,8 @@
  * de estação e helicorder (registro empilhado em linhas, como nos
  * observatórios sismológicos).
  */
-import { classeMagnitude, escapar } from "../dados/formato.js";
-import { magnitudeDeZ } from "../dados/sim.js";
+import { classeMagnitude, escapar } from "../../../js/dados/formato.js";
+import { magnitudeDeZ } from "../../../js/dados/sim.js";
 
 const d3 = window.d3;
 

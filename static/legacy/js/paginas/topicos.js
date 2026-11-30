@@ -2,9 +2,9 @@
 import { movimentoReduzido } from "../componentes/efeitos.js";
 import { corSentimento, escalaSentimento, sparkline } from "../componentes/graficos.js";
 import { teclas } from "../componentes/instrumentos.js";
-import { dados } from "../dados/fonte.js";
-import { dec, escapar, fonteCurta, hora, int, sinalPct } from "../dados/formato.js";
-import { semente } from "../dados/sim.js";
+import { dados } from "../../../js/dados/fonte.js";
+import { dec, escapar, fonteCurta, hora, int, sinalPct } from "../../../js/dados/formato.js";
+import { semente } from "../../../js/dados/sim.js";
 
 const d3 = window.d3;
 const $ = (s) => document.querySelector(s);

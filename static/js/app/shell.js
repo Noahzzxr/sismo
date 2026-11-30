@@ -2,7 +2,9 @@
  * Shell comum a todas as telas do novo front: navegação lateral (recolhível),
  * status real das fontes, tema claro/escuro e atalhos globais básicos.
  */
-import { horaCurta } from "../dados/formato.js";
+import { dados, MODO } from "../dados/fonte.js";
+import { horaCurta, mag } from "../dados/formato.js";
+import { avisar } from "./componentes/avisos.js";
 import { icone } from "./componentes/icones.js";
 import { aplicarTema, definir, FONTES, obter } from "./estado.js";
 
@@ -46,6 +48,41 @@ export function iniciarShell() {
 
   atualizarStatus();
   setInterval(atualizarStatus, 60000);
+  iniciarAlertas();
+}
+
+/**
+ * Canal global de alertas (ws/alertas/, mesmo do front atual): contador de
+ * crises ativas na navegação e avisos de crise nova, pico secundário e fim.
+ */
+function iniciarAlertas() {
+  if (MODO !== "api") { definirConexao("aberta", "simulador"); return; }
+  const canal = dados.alertas();
+  const linkCrises = document.querySelector('.nav a[href="/abalos/"]');
+  const contador = (n) => {
+    if (!linkCrises) return;
+    let el = linkCrises.querySelector(".contador-nav");
+    if (!n) { el?.remove(); return; }
+    if (!el) { el = document.createElement("span"); el.className = "contador-nav"; linkCrises.appendChild(el); }
+    el.textContent = n;
+    el.setAttribute("aria-label", `${n} crise(s) ativa(s)`);
+  };
+  canal.on("conexao", (c) => {
+    if (c.estado === "aberta") definirConexao("aberta", c.modo === "polling" ? "ao vivo · polling" : "ao vivo");
+    else if (c.estado === "caindo") definirConexao("caindo", `reconectando (${c.tentativa})`);
+    else definirConexao("fechada", "desconectado");
+  });
+  canal.on("abalos.ativos", (d) => { contador(d.total); window.dispatchEvent(new CustomEvent("sismo:crises-ativas", { detail: d })); });
+  const link = (ab) => `/abalos/${encodeURIComponent(ab.id)}/`;
+  canal.on("abalo.novo", (ab) => {
+    avisar({ titulo: `Crise detectada · ${ab.estacaoNome}`, texto: `Índice ${mag(ab.magnitude).replace(".", ",")} · ${ab.placaNome}`, link: link(ab), linkTexto: "Ver crise", grave: true });
+    window.dispatchEvent(new CustomEvent("sismo:abalo", { detail: ab }));
+  });
+  canal.on("abalo.atualizado", (ab) => {
+    if (ab.evento === "replica") avisar({ titulo: `Pico secundário · ${ab.estacaoNome}`, texto: `Crise ${ab.id} voltou a subir`, link: link(ab), linkTexto: "Ver crise", grave: true });
+    if (ab.evento === "encerrado") avisar({ titulo: `Crise encerrada · ${ab.estacaoNome}`, texto: `${ab.id} voltou ao normal`, link: link(ab), linkTexto: "Ver relatório" });
+    window.dispatchEvent(new CustomEvent("sismo:abalo", { detail: ab }));
+  });
 }
 
 /** Status das fontes no rodapé da navegação (mesmo endpoint do front atual). */

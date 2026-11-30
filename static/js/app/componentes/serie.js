@@ -55,9 +55,11 @@ export function serieTemporal(container, {
   if (descricao) container.setAttribute("aria-label", descricao);
   const m = { t: 10, r: rotulosDiretos ? 84 : 12, b: eixoX ? 22 : 6, l: 44, ...margem };
   const svg = d3.select(container).append("svg");
+  const idRecorte = `recorte-${Math.random().toString(36).slice(2, 9)}`;
+  const recorte = svg.append("defs").append("clipPath").attr("id", idRecorte).append("rect");
   const gGrade = svg.append("g").attr("class", "grade");
-  const gFaixas = svg.append("g");
-  const gDados = svg.append("g");
+  const gFaixas = svg.append("g").attr("clip-path", `url(#${idRecorte})`);
+  const gDados = svg.append("g").attr("clip-path", `url(#${idRecorte})`);
   const gLimiar = svg.append("g");
   const gEixoX = svg.append("g").attr("class", "eixo");
   const gEixoY = svg.append("g").attr("class", "eixo");
@@ -85,6 +87,7 @@ export function serieTemporal(container, {
     svg.attr("width", W).attr("height", H).attr("viewBox", `0 0 ${W} ${H}`);
     x.range([m.l, W - m.r]);
     y.range([H - m.b, m.t]);
+    recorte.attr("x", m.l).attr("y", 0).attr("width", Math.max(0, W - m.l - m.r)).attr("height", H);
   }
 
   function empilhar() {
@@ -125,7 +128,10 @@ export function serieTemporal(container, {
     gFaixas.selectAll("g").each(function (f) {
       const a = Math.max(x.range()[0], x(f.de)), b = Math.min(x.range()[1], x(f.ate));
       d3.select(this).select("rect").attr("x", a).attr("width", Math.max(2, b - a)).attr("y", m.t).attr("height", H - m.b - m.t);
-      d3.select(this).select("text").attr("x", a + 3).attr("y", m.t + 10).text(f.rotulo || "");
+      // Rótulo dentro da área: à direita da faixa, ou alinhado ao fim se a faixa está colada na borda.
+      const perto = a > x.range()[1] - 150;
+      d3.select(this).select("text").attr("x", perto ? b - 3 : a + 3).attr("text-anchor", perto ? "end" : "start")
+        .attr("y", m.t + 10).text(f.rotulo || "");
     });
 
     // Séries.

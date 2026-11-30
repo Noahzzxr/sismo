@@ -1,9 +1,9 @@
 /** Estações: fichas técnicas com helicorder de 7 dias + formulário técnico. */
 import { carregando } from "../componentes/efeitos.js";
 import { helicorder } from "../componentes/instrumentos.js";
-import { dados, ErroApi, MODO, USUARIO } from "../dados/fonte.js";
-import { dataCurta, escapar, int, pct } from "../dados/formato.js";
-import { DIA } from "../dados/sim.js";
+import { dados, ErroApi, MODO, USUARIO } from "../../../js/dados/fonte.js";
+import { dataCurta, escapar, int, pct } from "../../../js/dados/formato.js";
+import { DIA } from "../../../js/dados/sim.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const lista = $("[data-lista]");

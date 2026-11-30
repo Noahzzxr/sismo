@@ -1,8 +1,8 @@
 /** Comparativo de estações: streamgraph, sentimento, tópicos e classificação. */
 import { dica } from "../componentes/efeitos.js";
 import { teclas } from "../componentes/instrumentos.js";
-import { dados } from "../dados/fonte.js";
-import { dataCurta, dec, escapar, int, mag, pct, sinalPct } from "../dados/formato.js";
+import { dados } from "../../../js/dados/fonte.js";
+import { dataCurta, dec, escapar, int, mag, pct, sinalPct } from "../../../js/dados/formato.js";
 
 const d3 = window.d3;
 const $ = (s) => document.querySelector(s);

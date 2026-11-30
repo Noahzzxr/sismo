@@ -4,10 +4,10 @@ import { carimbar, tremer } from "../componentes/efeitos.js";
 import { dialEstacoes, reguaMagnitude } from "../componentes/instrumentos.js";
 import { odometro } from "../componentes/odometro.js";
 import { criarSismograma } from "../componentes/sismograma.js";
-import { dados, MODO } from "../dados/fonte.js";
-import { classeMagnitude, dec, escapar, fonteCurta, hora, horaCurta, int, mag, marca, pct, sinalPct } from "../dados/formato.js";
-import { magnitudeDeZ } from "../dados/sim.js";
-import { manchete } from "../dados/textos.js";
+import { dados, MODO } from "../../../js/dados/fonte.js";
+import { classeMagnitude, dec, escapar, fonteCurta, hora, horaCurta, int, mag, marca, pct, sinalPct } from "../../../js/dados/formato.js";
+import { magnitudeDeZ } from "../../../js/dados/sim.js";
+import { manchete } from "../../../js/dados/textos.js";
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);

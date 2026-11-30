@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "legacy/base.html" %}
 {% load static %}
 {% block titulo %}Boletim {{ abalo_id }}{% endblock %}
 
@@ -15,5 +15,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/paginas/abalo_detalhe.js' %}"></script>
+<script type="module" src="{% static 'legacy/js/paginas/abalo_detalhe.js' %}"></script>
 {% endblock %}

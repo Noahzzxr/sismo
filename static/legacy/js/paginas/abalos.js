@@ -1,7 +1,7 @@
 /** Registro de abalos: linha do tempo vertical em estilo boletim sismológico. */
 import { teclas } from "../componentes/instrumentos.js";
-import { dados } from "../dados/fonte.js";
-import { classeMagnitude, dataExtenso, diaMes, duracao, escapar, horaCurta, mag, pct } from "../dados/formato.js";
+import { dados } from "../../../js/dados/fonte.js";
+import { classeMagnitude, dataExtenso, diaMes, duracao, escapar, horaCurta, mag, pct } from "../../../js/dados/formato.js";
 
 const d3 = window.d3;
 const $ = (s) => document.querySelector(s);

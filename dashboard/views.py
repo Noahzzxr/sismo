@@ -1,9 +1,13 @@
 """
 Views das telas do SISMO.
 
-Na etapa 2 as telas são "cascas": o conteúdo é montado no navegador a partir
-do simulador em JS (static/js/dados/). Na etapa 7 a mesma camada de dados do
-front passa a falar com a API REST e com o WebSocket.
+As telas são "cascas": o conteúdo é montado no navegador pela camada de dados
+em static/js/dados/fonte.js (API REST + WebSocket, ou simulador de reserva).
+
+Transição de front (branch etapa8-front-fontes): a Visão geral já usa o novo
+front (templates/app/); as demais telas ainda são servidas a partir do front
+legado (templates/legacy/, static/legacy/) até serem refeitas no passo 4.
+A antiga Sala do Sismógrafo (templates/legacy/sala.html) ficou fora das rotas.
 """
 from django.conf import settings
 from django.http import Http404
@@ -42,27 +46,27 @@ def _ctx(secao, **extra):
 
 
 def sala(request):
-    return render(request, "dashboard/sala.html", _ctx("sala"))
+    return render(request, "app/visao.html", _ctx("sala"))
 
 
 def estacoes(request):
-    return render(request, "dashboard/estacoes.html", _ctx("estacoes"))
+    return render(request, "legacy/estacoes.html", _ctx("estacoes"))
 
 
 def topicos(request):
-    return render(request, "dashboard/topicos.html", _ctx("topicos"))
+    return render(request, "legacy/topicos.html", _ctx("topicos"))
 
 
 def abalos(request):
-    return render(request, "dashboard/abalos.html", _ctx("abalos"))
+    return render(request, "legacy/abalos.html", _ctx("abalos"))
 
 
 def abalo_detalhe(request, abalo_id):
-    return render(request, "dashboard/abalo_detalhe.html", _ctx("abalos", abalo_id=abalo_id))
+    return render(request, "legacy/abalo_detalhe.html", _ctx("abalos", abalo_id=abalo_id))
 
 
 def comparativo(request):
-    return render(request, "dashboard/comparativo.html", _ctx("comparativo"))
+    return render(request, "legacy/comparativo.html", _ctx("comparativo"))
 
 
 def laudo_indice(request):
@@ -70,7 +74,7 @@ def laudo_indice(request):
 
 
 def laudo(request, estacao):
-    return render(request, "dashboard/laudo.html", _ctx("laudo", estacao=estacao))
+    return render(request, "legacy/laudo.html", _ctx("laudo", estacao=estacao))
 
 
 def componentes(request):

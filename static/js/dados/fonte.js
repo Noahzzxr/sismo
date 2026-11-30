@@ -10,8 +10,9 @@
 import * as sim from "./sim.js";
 
 const meta = (nome) => document.querySelector(`meta[name="${nome}"]`)?.content || "";
-const pedido = new URLSearchParams(location.search).get("fonte");
-export const MODO = (pedido || meta("sismo-fonte")) === "simulador" ? "simulador" : "api";
+const q = new URLSearchParams(location.search);
+// ?modo=simulador (forma documentada) ou ?fonte=simulador (legado, mantido).
+export const MODO = q.get("modo") === "simulador" || q.get("fonte") === "simulador" || meta("sismo-fonte") === "simulador" ? "simulador" : "api";
 export const USUARIO = meta("sismo-usuario");
 
 // --- Canal de eventos (mesma interface para WebSocket e simulador) ---------

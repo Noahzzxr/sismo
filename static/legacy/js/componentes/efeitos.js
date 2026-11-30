@@ -1,5 +1,5 @@
 /** Efeitos globais: tremor da tela, carimbo de abalo, dica flutuante. */
-import { escapar, mag } from "../dados/formato.js";
+import { escapar, mag } from "../../../js/dados/formato.js";
 
 export const movimentoReduzido = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

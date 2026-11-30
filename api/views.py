@@ -31,7 +31,8 @@ class StationViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"])
     def recentes(self, request, slug=None):
         """Posts analisados dos últimos minutos (pré-carga do sismograma)."""
-        return Response(painel.recentes(self.get_object(), int(request.query_params.get("segundos", 240))))
+        return Response(painel.recentes(self.get_object(), int(request.query_params.get("segundos", 240)),
+                                       min(1000, int(request.query_params.get("limite", 400)))))
 
 
 class AbalosView(APIView):

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "legacy/base.html" %}
 {% load static %}
 {% block titulo %}Laudo · {{ estacao }}{% endblock %}
 
@@ -14,5 +14,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/paginas/laudo.js' %}"></script>
+<script type="module" src="{% static 'legacy/js/paginas/laudo.js' %}"></script>
 {% endblock %}

@@ -12,7 +12,7 @@ import { sparkline } from "./sparkline.js";
 const fmtPadrao = (v) => (v === null || v === undefined || Number.isNaN(v) ? "—" : String(v));
 
 function variacaoTexto(v) {
-  if (v === null || v === undefined || !Number.isFinite(v)) return '<span class="kpi-variacao">sem período anterior</span>';
+  if (v === null || v === undefined || !Number.isFinite(v)) return '<span class="kpi-variacao" title="A coleta ainda não cobre o período anterior de mesma duração">sem base de comparação</span>';
   const p = Math.round(v * 100);
   const seta = p > 0 ? "▲" : p < 0 ? "▼" : "■";
   return `<span class="kpi-variacao" title="Variação em relação ao período anterior de mesma duração">${seta} ${p > 0 ? "+" : ""}${p}% vs. anterior</span>`;

@@ -67,3 +67,23 @@ def test_ciclo_de_vida_completo(estacao, linha_de_base, criar_post, django_captu
     ev, _, lt = rodar(T0 + timedelta(minutes=160))
     assert ev is None and lt.z > estacao.alert_z_threshold  # anomalia barrada pelo cooldown
     assert Quake.objects.count() == 1
+
+
+def test_indice_do_grafico_coincide_com_o_detector(estacao, linha_de_base, criar_post, client):
+    """horas[].indice (API) usa a mesma regra do detector: mesma magnitude na mesma janela."""
+    from analysis.metricas import inicio_janela, recalcular_janela
+
+    ini = inicio_janela(linha_de_base)
+    t = ini + timedelta(minutes=14)
+    if t > linha_de_base:  # janela corrente ainda não fechou: usa a anterior
+        ini -= timedelta(minutes=15)
+        t = ini + timedelta(minutes=14)
+    rnd = random.Random(5)
+    for _ in range(25):
+        criar_post("o app travou de novo", rotulo="neg", quando=ini + timedelta(seconds=rnd.randint(1, 800)))
+    recalcular_janela(estacao.id, ini)
+    detector = medir(estacao, t).magnitude
+    horas = client.get("/api/estacoes/teste/historico/").json()["horas"]
+    assert detector > 5
+    assert max(h["indice"] for h in horas[-3:]) == pytest.approx(detector, abs=0.35)
+    assert all("eng" in h for h in horas)

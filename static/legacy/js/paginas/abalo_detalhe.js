@@ -1,8 +1,8 @@
 /** Boletim de um abalo: magnitude, curva com réplicas, epicentro, tópicos e laudo. */
 import { carregando, esperar } from "../componentes/efeitos.js";
-import { dados } from "../dados/fonte.js";
-import { classeMagnitude, dataExtenso, dataHora, duracao, escapar, fonteCurta, hora, horaCurta, int, mag, pct } from "../dados/formato.js";
-import { laudoAbalo } from "../dados/textos.js";
+import { dados } from "../../../js/dados/fonte.js";
+import { classeMagnitude, dataExtenso, dataHora, duracao, escapar, fonteCurta, hora, horaCurta, int, mag, pct } from "../../../js/dados/formato.js";
+import { laudoAbalo } from "../../../js/dados/textos.js";
 
 const d3 = window.d3;
 const $ = (s, el = document) => el.querySelector(s);

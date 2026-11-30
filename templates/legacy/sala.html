@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "legacy/base.html" %}
 {% load static %}
 {% block titulo %}Sala do Sismógrafo{% endblock %}
 
@@ -89,5 +89,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{% static 'js/paginas/sala.js' %}"></script>
+<script type="module" src="{% static 'legacy/js/paginas/sala.js' %}"></script>
 {% endblock %}

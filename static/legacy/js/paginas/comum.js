@@ -4,8 +4,8 @@
  */
 import { definirAbalosAtivos, definirConexao, iniciarCabecalho } from "../componentes/cabecalho.js";
 import { avisar, carimbar, tremer } from "../componentes/efeitos.js";
-import { dados, MODO } from "../dados/fonte.js";
-import { horaCurta, mag } from "../dados/formato.js";
+import { dados, MODO } from "../../../js/dados/fonte.js";
+import { horaCurta, mag } from "../../../js/dados/formato.js";
 
 iniciarCabecalho();
 

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/sismo.css' %}">
+  <link rel="stylesheet" href="{% static 'legacy/css/sismo.css' %}">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block corpo_classe %}{% endblock %}">
@@ -74,7 +74,7 @@
 <div id="dica" class="dica" hidden></div>
 
 <script src="{% static 'vendor/d3.min.js' %}"></script>
-<script type="module" src="{% static 'js/paginas/comum.js' %}"></script>
+<script type="module" src="{% static 'legacy/js/paginas/comum.js' %}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

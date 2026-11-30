@@ -250,3 +250,37 @@ kbd {
   .app { display: block; }
   body { background: #fff; }
 }
+
+/* --------------------------------------------------------------- Avisos e faixa de crise */
+.avisos { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: grid; gap: 8px; width: min(360px, calc(100vw - 32px)); }
+.aviso {
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra-menu);
+  padding: 10px 12px; font-size: 13px; display: grid; gap: 4px;
+  opacity: 0; transform: translateY(6px); transition: opacity var(--dur) var(--curva), transform var(--dur) var(--curva);
+}
+.aviso.visivel { opacity: 1; transform: none; }
+.aviso-grave { border-left: 3px solid var(--destaque); }
+.aviso-cabeca { display: flex; justify-content: space-between; gap: 12px; }
+.aviso a { font-size: 12.5px; font-weight: 500; }
+.faixa-alerta {
+  display: flex; align-items: center; gap: var(--e3); flex-wrap: wrap; padding: 10px var(--e4);
+  background: var(--superficie); border: 1px solid var(--borda); border-left: 3px solid var(--destaque); border-radius: var(--raio);
+}
+.faixa-alerta strong { font-weight: 600; }
+.faixa-alerta a { margin-left: auto; font-weight: 500; }
+.contador-nav {
+  margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-family: var(--fonte-mono); font-size: 11px;
+  line-height: 18px; text-align: center; background: var(--destaque); color: #fff;
+}
+.app[data-recolhida] .contador-nav { position: absolute; top: 4px; right: 4px; min-width: 8px; height: 8px; padding: 0; font-size: 0; }
+.ao-vivo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-2); }
+.metrica-sentimento[data-s="neg"] { color: var(--neg); }
+.metrica-sentimento[data-s="pos"] { color: var(--pos); }
+.link-discreto { color: var(--texto-2); text-decoration: none; }
+.link-discreto:hover { color: var(--texto); text-decoration: underline; }
+.tabela .rotulo-topico { display: block; font-size: 11px; color: var(--texto-2); font-family: var(--fonte-mono); }
+.tabela td.duas-linhas { padding-top: 4px; padding-bottom: 4px; max-width: 0; width: 100%; line-height: 1.3; }
+.tabela td.duas-linhas > *, .tabela td.duas-linhas { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grade-3-2 { display: grid; gap: var(--e4); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.tabela-compacta .tabela th, .tabela-compacta .tabela td { padding: 0 6px; }
+@media (max-width: 1100px) { .grade-3-2 { grid-template-columns: minmax(0, 1fr); } }

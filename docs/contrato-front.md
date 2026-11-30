@@ -44,7 +44,8 @@ Convenções gerais:
 | `estacao` | `/`, `/topicos/` | slug da estação (Tópicos aceita também `todas`) |
 | `estacoes` | `/comparativo/` | slugs separados por vírgula (2 a 5) |
 | `dias` | `/laudo/<estacao>/` | `7`, `14` ou `30` |
-| `fonte` | todas | `simulador` força o modo simulador |
+| `fonte` | todas | `simulador` força o modo simulador (legado; continua aceito) |
+| `modo` | todas | `simulador` força o modo simulador (forma documentada) |
 
 > **Atenção para a etapa 6 do novo plano:** `fonte` passará a significar a rede (`bluesky`/`youtube`).
 > Os valores não se sobrepõem, então `?fonte=simulador` continua aceito como antes; o novo front
@@ -72,7 +73,7 @@ Leitura pública; escrita exige usuário autenticado. Erros vêm como `{"detail"
 | GET | `/api/estacoes/<slug>/` | **Estação** | — |
 | PATCH | `/api/estacoes/<slug>/` | **Estação** atualizada | Marcas (editar, pausar) |
 | GET | `/api/estacoes/<slug>/historico/` | **Histórico** (30 dias) | Visão geral, Marcas, Tópicos, Comparativo, Relatório |
-| GET | `/api/estacoes/<slug>/recentes/?segundos=240` | lista de **Post** | (o WebSocket envia o mesmo ao conectar) |
+| GET | `/api/estacoes/<slug>/recentes/?segundos=240&limite=400` | lista de **Post**: os `limite` (máx. 1000) mais novos da janela, em ordem cronológica | feed da Visão geral (o WebSocket envia o mesmo ao conectar) |
 | GET | `/api/abalos/?dias=30&estacao=<slug>&status=ativo,monitorando` | lista de **Abalo** | Crises, contador |
 | GET | `/api/abalos/<codigo>/` | **Abalo detalhado**. 404 se não existir | Detalhe da crise |
 | GET | `/api/status/` | **Status** | barra de status das fontes (a cada 60 s) |
@@ -124,7 +125,8 @@ Sem tópico calculado ainda, `placa` é `null` e `placaNome`/`placaTermos` vêm 
 ### Histórico (`/api/estacoes/<slug>/historico/`)
 ```json
 { "estacao": Estação,
-  "horas": [ { "t": 0, "vol": 3, "esperado": 0.6, "neg": 0.3, "pos": 0.1, "abalo": null } ],   // 720 itens (30 dias × 24 h)
+  "horas": [ { "t": 0, "vol": 3, "esperado": 0.6, "neg": 0.3, "pos": 0.1, "abalo": null,
+               "eng": 12, "indice": 0.0 } ],                                                    // 720 itens (30 dias × 24 h)
   "dias":  [ { "t": 0, "vol": 40, "neg": 12.0, "pos": 4.0 } ],                                  // 30 itens; neg/pos em contagem
   "abalos": [ Abalo, … ],                                                                        // mais recente primeiro
   "placas": [ { "id": "t12", "nome": "…", "termos": ["…"], "rotulo": "a · b · c", "serie": [30 inteiros],
@@ -137,6 +139,9 @@ Sem tópico calculado ainda, `placa` é `null` e `placaNome`/`placaTermos` vêm 
 ```
 - `horas[].abalo` é o índice do abalo em `abalos` que cobre a hora, ou `null`.
 - `horas[].neg`/`pos` são proporções; sem posts classificados na hora, usam a base da estação.
+- `horas[].eng` = engajamento da hora (curtidas + 2 × compartilhamentos + respostas).
+- `horas[].indice` = índice de crise (magnitude 0–10) da hora: máximo das 4 janelas de 15 min, com a
+  mesma regra do detector (`api/painel.py::indice_por_hora`, testado contra `analysis/sismologia.medir`).
 
 ### Status (`/api/status/`)
 ```json
@@ -218,3 +223,5 @@ Interface que as telas usam (todas as funções são assíncronas, exceto `conec
 | Data | Branch | Alteração |
 |---|---|---|
 | 2026-11-30 | `etapa8-front-fontes` | Registro inicial do contrato (estado ao fim da etapa 7). |
+| 2026-11-30 | `etapa8-front-fontes` | Passo 3: campos novos `horas[].eng` e `horas[].indice` no histórico; parâmetro `limite` em `recentes` e correção para devolver os posts **mais novos** da janela (antes, com janelas grandes, vinham os mais antigos); `?modo=simulador`. |
+| 2026-11-30 | `etapa8-front-fontes` | Passo 3: novo front da Visão geral (`templates/app/visao.html`). O front antigo foi movido para `templates/legacy/` e `static/legacy/`; a antiga Sala saiu das rotas e as outras telas são servidas do legado até o passo 4. A camada de dados `static/js/dados/` continua compartilhada. |

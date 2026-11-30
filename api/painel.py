@@ -62,9 +62,11 @@ def posts_qs():
     return Post.objects.select_related("sentiment", "station", "parent_video")
 
 
-def recentes(st: Station, segundos=240):
+def recentes(st: Station, segundos=240, limite=400):
+    """Os `limite` posts analisados MAIS NOVOS da janela, em ordem cronológica."""
     desde = timezone.now() - timedelta(seconds=segundos)
-    return [post(p) for p in posts_qs().filter(station=st, created_at__gte=desde, sentiment__isnull=False).order_by("created_at")[:400]]
+    novos = posts_qs().filter(station=st, created_at__gte=desde, sentiment__isnull=False).order_by("-created_at")[:limite]
+    return [post(p) for p in reversed(list(novos))]
 
 
 # --- Abalo -------------------------------------------------------------------
@@ -184,6 +186,61 @@ def placas(st: Station, agora):
     return saida
 
 
+# --- Índice de crise ao longo do tempo ----------------------------------------
+def indice_por_hora(st: Station, inicio, n_horas):
+    """
+    Índice de crise (magnitude) de cada hora = máximo das 4 janelas de 15 min,
+    com a mesma regra do detector (analysis/sismologia.py): volume contra o
+    mesmo horário dos 7 dias anteriores (±15 min, janelas vazias = 0, piso de
+    Poisson) e taxa de negativos contra a média dos 7 dias (teste binomial).
+    Feito em memória com somas acumuladas: uma consulta só, sem N chamadas.
+    """
+    from analysis.sismologia import (DIAS_BASE, DIAS_MINIMOS_MESMO_HORARIO, TAXA_NEG_PADRAO,
+                                     VOLUME_MINIMO_ALERTA, VOLUME_MINIMO_NEGATIVOS, magnitude)
+
+    passo = JANELA
+    origem = inicio - timedelta(days=DIAS_BASE)
+    total = int((inicio + n_horas * HORA - origem) / passo)
+    vol, neg, cls = [0] * total, [0] * total, [0] * total
+    for w in MetricWindow.objects.filter(station=st, window_start__gte=origem, window_start__lt=origem + total * passo):
+        k = int((w.window_start - origem) / passo)
+        vol[k], neg[k], cls[k] = w.volume, w.neg_count, w.pos_count + w.neu_count + w.neg_count
+    acum_neg, acum_cls = [0], [0]
+    for a, b in zip(neg, cls):
+        acum_neg.append(acum_neg[-1] + a); acum_cls.append(acum_cls[-1] + b)
+    primeira = Post.objects.filter(station=st).order_by("created_at").values_list("created_at", flat=True).first()
+    k_primeira = int((primeira - origem) / passo) if primeira else total
+    por_dia = int(timedelta(days=1) / passo)
+    base_ini = DIAS_BASE * por_dia
+
+    saida = []
+    for h in range(n_horas):
+        maior = 0.0
+        for q in range(4):
+            k = base_ini + h * 4 + q
+            if k >= total or k < k_primeira:
+                continue
+            dias_hist = (k - k_primeira) / por_dia
+            if dias_hist >= DIAS_MINIMOS_MESMO_HORARIO:
+                amostras = [vol[k - d * por_dia + dl] for d in range(1, DIAS_BASE + 1) for dl in (-1, 0, 1)
+                            if k - d * por_dia + dl >= k_primeira]
+            else:
+                amostras = vol[max(k_primeira, k - base_ini):k - 1]
+            z_vol = 0.0
+            if amostras and vol[k] >= VOLUME_MINIMO_ALERTA:
+                media = sum(amostras) / len(amostras)
+                desvio = math.sqrt(sum((v - media) ** 2 for v in amostras) / (len(amostras) - 1)) if len(amostras) > 1 else 0.0
+                z_vol = (vol[k] - media) / max(desvio, math.sqrt(media), 1.0)
+            ini7 = max(0, k - base_ini)
+            n_cls = acum_cls[k - 1] - acum_cls[ini7] if k > ini7 + 1 else 0
+            p = (acum_neg[k - 1] - acum_neg[ini7]) / n_cls if n_cls >= 20 else TAXA_NEG_PADRAO
+            p = min(0.95, max(0.05, p))
+            z_neg = ((neg[k] / cls[k] - p) / math.sqrt(p * (1 - p) / cls[k])) if cls[k] >= VOLUME_MINIMO_NEGATIVOS else 0.0
+            maior = max(maior, magnitude(max(z_vol, z_neg)))
+        saida.append(round(maior, 2))
+    return saida
+
+
 # --- Histórico (painel completo da estação) ---------------------------------
 def historico(st: Station, dias=30):
     agora = timezone.now()
@@ -191,10 +248,13 @@ def historico(st: Station, dias=30):
     n = dias * 24
     inicio = hora_atual - (n - 1) * HORA
     por_hora = defaultdict(lambda: [0, 0, 0, 0])  # vol, pos, neg, classificados
+    eng_hora = defaultdict(int)
     for w in MetricWindow.objects.filter(station=st, window_start__gte=inicio):
         h = w.window_start.replace(minute=0)
         c = por_hora[h]
         c[0] += w.volume; c[1] += w.pos_count; c[2] += w.neg_count; c[3] += w.pos_count + w.neu_count + w.neg_count
+        eng_hora[h] += w.engagement
+    indice = indice_por_hora(st, inicio, n)
 
     tot_neg = sum(c[2] for c in por_hora.values())
     tot_cls = sum(c[3] for c in por_hora.values())
@@ -216,6 +276,8 @@ def historico(st: Station, dias=30):
         horas.append({
             "t": ms(t), "vol": vol, "esperado": soma_hora[timezone.localtime(t).hour] / dias_hist,
             "neg": neg / cls if cls else neg_esperado, "pos": pos / cls if cls else (1 - neg_esperado) * 0.5, "abalo": idx,
+            # Campos adicionados no novo front (retrocompatíveis):
+            "eng": eng_hora.get(t, 0), "indice": indice[i],
         })
     dias_lista = []
     for d in range(dias):

@@ -25,7 +25,7 @@ RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
  && python -c "from pysentimiento import create_analyzer; create_analyzer(task='sentiment', lang='pt')"
 
 COPY . .
-COPY --from=css /build/static/css/sismo.css ./static/css/sismo.css
+COPY --from=css /build/static/legacy/css/sismo.css ./static/legacy/css/sismo.css
 RUN python manage.py collectstatic --noinput
 
 EXPOSE 8000
