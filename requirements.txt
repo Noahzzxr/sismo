@@ -28,5 +28,7 @@ pysentimiento>=0.7
 scikit-learn>=1.5
 numpy>=1.26
 
-# --- Testes (etapa 10) ---
-# pytest, pytest-django
+# --- Testes ---
+pytest>=8.0
+pytest-django>=4.9
+pytest-asyncio>=0.24
