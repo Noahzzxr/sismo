@@ -1,6 +1,8 @@
 from datetime import timedelta
 
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
@@ -27,6 +29,17 @@ def fonte_do_pedido(request):
     return valor
 
 
+PARAM_FONTE = OpenApiParameter(
+    "fonte", OpenApiTypes.STR, enum=["bluesky", "youtube", "combinado"], required=False,
+    description="Rede social. Ausente ou `combinado` = todas as redes (comportamento original).",
+)
+
+
+@extend_schema_view(
+    list=extend_schema(summary="Lista estações (marcas)"), retrieve=extend_schema(summary="Detalhe de uma estação"),
+    create=extend_schema(summary="Cria estação (login)"), update=extend_schema(summary="Atualiza estação (login)"),
+    partial_update=extend_schema(summary="Atualiza parte da estação (login)"), destroy=extend_schema(summary="Remove estação (login)"),
+)
 class StationViewSet(viewsets.ModelViewSet):
     """Estações: leitura pública; criar, editar e pausar exige login."""
 
@@ -36,12 +49,16 @@ class StationViewSet(viewsets.ModelViewSet):
     pagination_class = None
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
+    @extend_schema(summary="Painel de 30 dias da estação", parameters=[PARAM_FONTE], responses=OpenApiTypes.OBJECT)
     @action(detail=True, methods=["get"])
     def historico(self, request, slug=None):
         """Painel completo da estação (30 dias): séries horárias, placas, hashtags, abalos e composição.
         `?fonte=bluesky|youtube` restringe à rede; sem o parâmetro, combinado (comportamento original)."""
         return Response(painel.historico(self.get_object(), fonte=fonte_do_pedido(request)))
 
+    @extend_schema(summary="Posts analisados recentes", responses=OpenApiTypes.OBJECT, parameters=[
+        OpenApiParameter("segundos", OpenApiTypes.INT, description="Janela em segundos (padrão 240)."),
+        OpenApiParameter("limite", OpenApiTypes.INT, description="Máximo de posts, os mais novos (padrão 400, máx. 1000).")])
     @action(detail=True, methods=["get"])
     def recentes(self, request, slug=None):
         """Posts analisados dos últimos minutos (pré-carga do sismograma)."""
@@ -54,6 +71,10 @@ class AbalosView(APIView):
 
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(operation_id="abalos_list", summary="Lista abalos (crises)", responses=OpenApiTypes.OBJECT, parameters=[
+        PARAM_FONTE, OpenApiParameter("dias", OpenApiTypes.INT, description="Período em dias (padrão 30)."),
+        OpenApiParameter("estacao", OpenApiTypes.STR, description="Slug da estação."),
+        OpenApiParameter("status", OpenApiTypes.STR, description="Status separados por vírgula: ativo, monitorando, encerrado.")])
     def get(self, request):
         dias = int(request.query_params.get("dias", 30))
         qs = (Quake.objects.filter(started_at__gte=timezone.now() - timedelta(days=dias))
@@ -72,6 +93,7 @@ class StatusView(APIView):
 
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(summary="Estado das fontes de coleta", responses=OpenApiTypes.OBJECT)
     def get(self, request):
         from sources.models import CollectorState, QuotaUsage
         from sources.youtube.cota import situacao
@@ -93,6 +115,7 @@ class AbaloDetalheView(APIView):
 
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(operation_id="abalos_detalhe", summary="Boletim de um abalo", responses=OpenApiTypes.OBJECT)
     def get(self, request, codigo):
         q = painel.quake_por_codigo(codigo)
         if not q:
