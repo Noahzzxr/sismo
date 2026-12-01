@@ -41,10 +41,14 @@ export function barraFiltros(container, { marcas = [], mostrarMarca = true, most
   container.setAttribute("role", "toolbar");
   container.setAttribute("aria-label", "Filtros da tela");
   container.innerHTML = `
+    <button type="button" class="botao filtros-resumo" data-resumo aria-expanded="false" aria-controls="campos-filtro">
+      ${icone("filtro")}<span data-resumo-texto>Filtros</span></button>
+    <div class="filtros-campos" id="campos-filtro">
     ${mostrarMarca ? `<label class="campo-filtro"><span class="rotulo-secao">Marca</span>
       <select class="select" data-marca aria-label="Marca">${marcas.map((m) => `<option value="${m.slug}">${escapar(m.nome)}</option>`).join("")}</select></label>` : ""}
     ${mostrarFonte ? '<div class="campo-filtro"><span class="rotulo-secao">Fonte</span><div data-fonte></div></div>' : ""}
     ${mostrarPeriodo ? '<div class="campo-filtro" style="position:relative"><span class="rotulo-secao">Período</span><div data-periodo></div><div data-custom class="popover" hidden style="top:38px;right:0;width:250px"></div></div>' : ""}
+    </div>
     <span data-chip></span>
     <span class="espaco"></span>
     <button type="button" class="botao botao-comando" data-comando aria-keyshortcuts="Control+K">
@@ -93,6 +97,12 @@ export function barraFiltros(container, { marcas = [], mostrarMarca = true, most
     if (pop && !pop.hidden && !pop.contains(ev.target) && !ev.target.closest("[data-periodo]")) { pop.hidden = true; periodo.marcar(obter().periodo); }
   });
 
+  // Telas estreitas: os campos ficam num painel recolhível, com um resumo no botão.
+  const resumo = container.querySelector("[data-resumo]");
+  const alternarPainel = (aberto) => { container.toggleAttribute("data-aberto", aberto); resumo.setAttribute("aria-expanded", String(aberto)); };
+  resumo.addEventListener("click", () => alternarPainel(!container.hasAttribute("data-aberto")));
+  container.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && container.hasAttribute("data-aberto")) { alternarPainel(false); resumo.focus(); } });
+
   const chip = container.querySelector("[data-chip]");
   container.querySelector("[data-comando]").addEventListener("click", () => window.dispatchEvent(new CustomEvent("sismo:comando")));
 
@@ -100,6 +110,9 @@ export function barraFiltros(container, { marcas = [], mostrarMarca = true, most
     if (sel && e.marca) sel.value = e.marca;
     fonte?.marcar(e.fonte);
     periodo?.marcar(e.periodo);
+    const nomeMarca = sel?.selectedOptions[0]?.textContent;
+    container.querySelector("[data-resumo-texto]").textContent = [nomeMarca, mostrarFonte && ROTULO_FONTE[e.fonte],
+      mostrarPeriodo && ROTULO_PERIODO[e.periodo]].filter(Boolean).join(" · ") || "Filtros";
     const partes = [];
     if (e.selecao) {
       // Mostra a data quando a seleção cruza a meia-noite.

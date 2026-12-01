@@ -110,7 +110,7 @@ function render(e) {
   const visiveis = daMarca.filter((a) => (a.fim || Date.now()) >= de && a.inicio <= ate && (status === "todos" || a.status === status));
 
   // Índice: maior valor entre as marcas escolhidas, em cada instante (por rede no Lado a lado).
-  const faixasDe = (lista) => lista.map((a) => ({ de: a.inicio, ate: a.fim || Date.now(), rotulo: `${escolhidas.length > 1 ? `${a.estacaoNome} · ` : ""}${fmtIndice(a.magnitude)}` }));
+  const faixasDe = (lista) => lista.map((a) => ({ de: a.inicio, ate: a.fim || Date.now(), peso: a.magnitude, rotulo: `${escolhidas.length > 1 ? `${a.estacaoNome} · ` : ""}${fmtIndice(a.magnitude)}` }));
   const limite = escolhidas.length === 1 ? { valor: magnitudeDeZ(escolhidas[0].sensibilidade), rotulo: `limite ${fmtIndice(magnitudeDeZ(escolhidas[0].sensibilidade))}` } : null;
   $("[data-serie]").hidden = lado;
   $("[data-serie-par]").hidden = !lado;

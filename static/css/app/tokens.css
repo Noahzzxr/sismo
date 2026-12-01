@@ -5,7 +5,7 @@
  * - --destaque (laranja-sinal) só em: período selecionado, item ativo, foco e indicador "ao vivo".
  * - --neg / --neu / --pos só em dados de sentimento.
  * - Redes sem depender de cor: Bluesky = linha contínua + ● ; YouTube = linha tracejada + ■.
- * - Texto terciário (--texto-3) tem contraste < 4,5:1: só para rótulos de eixo e informação repetida.
+ * - Texto terciário (--texto-3) mantém contraste ≥ 4,5:1 nos dois temas (WCAG AA).
  */
 :root {
   color-scheme: light;
@@ -20,7 +20,7 @@
   /* Texto */
   --texto: #111418;
   --texto-2: #5A6270;
-  --texto-3: #8A919C;
+  --texto-3: #6B7380;
 
   /* Destaque único */
   --destaque: #F25C05;
@@ -77,7 +77,7 @@
   --borda-forte: #353A42;
   --texto: #E7E9EC;
   --texto-2: #9BA2AD;
-  --texto-3: #6F7782;
+  --texto-3: #858D98;
   --destaque: #F25C05;
   --destaque-suave: rgba(242, 92, 5, 0.16);
   --destaque-texto: #FF8A47;

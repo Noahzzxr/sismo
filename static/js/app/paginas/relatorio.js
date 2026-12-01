@@ -84,7 +84,7 @@ function render(e) {
 
   // Gráficos (versão de impressão: mesmos componentes, sem interação).
   const passo = passoPara(span);
-  const faixas = (lista) => lista.map((a) => ({ de: a.inicio, ate: a.fim || Date.now(), rotulo: fmtIndice(a.magnitude) }));
+  const faixas = (lista) => lista.map((a) => ({ de: a.inicio, ate: a.fim || Date.now(), peso: a.magnitude, rotulo: fmtIndice(a.magnitude) }));
   $("[data-r-volume]").hidden = lado;
   $("[data-r-volume-par]").hidden = !lado;
   if (lado) {
@@ -105,7 +105,7 @@ function render(e) {
   if (lado) {
     const r = Object.fromEntries(REDES.map((x) => [x, resumo(naJanela(H[x].horas, de, ate))]));
     const linha = (rotulo, f) => `<tr><th scope="row">${rotulo}</th>${REDES.map((x) => `<td class="dir num">${f(r[x], x)}</td>`).join("")}</tr>`;
-    $("[data-r-redes]").innerHTML = `<table class="tabela"><thead><tr><th></th><th class="dir">● Bluesky</th><th class="dir">■ YouTube</th></tr></thead><tbody>
+    $("[data-r-redes]").innerHTML = `<div class="tabela-rolagem"><table class="tabela"><thead><tr><th></th><th class="dir">● Bluesky</th><th class="dir">■ YouTube</th></tr></thead><tbody>
       ${linha("Menções", (v) => int(v.vol))}
       ${linha("Participação", (v) => pct((v.vol || 0) / ((r.bluesky.vol + r.youtube.vol) || 1)))}
       ${linha("% negativo", (v) => (v.taxaNeg === null ? "—" : pct(v.taxaNeg, 1)))}
@@ -113,26 +113,26 @@ function render(e) {
       ${linha("Índice máximo", (v) => fmtIndice(v.indiceMax))}
       ${linha("Crises detectadas", (_, x) => int(H[x].abalos.filter((a) => (a.fim || Date.now()) >= de && a.inicio <= ate).length))}
       ${linha("Principal tópico", (_, x) => escapar(H[x].placas.slice().sort((a, b) => b.volume - a.volume)[0]?.nome || "—"))}
-      </tbody></table>`;
+      </tbody></table></div>`;
   }
 
   // Crises.
   const listaCrises = lado ? crisesLado : crises;
   $("[data-r-crises]").innerHTML = !listaCrises.length ? '<p class="secundario">Nenhuma crise registrada no período.</p>'
-    : `<table class="tabela"><thead><tr><th>Início</th><th>Duração</th>${lado ? "<th>Rede</th>" : ""}<th class="dir">Índice máx.</th><th>Origem</th><th>Status</th></tr></thead><tbody>
+    : `<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Início</th><th>Duração</th>${lado ? "<th>Rede</th>" : ""}<th class="dir">Índice máx.</th><th>Origem</th><th>Status</th></tr></thead><tbody>
       ${listaCrises.map((a) => `<tr><td class="num">${dataHora(a.inicio)}</td><td>${a.fim ? `${Math.round((a.fim - a.inicio) / 6e4)} min` : "em curso"}</td>
         ${lado ? `<td>${a.fonte === "youtube" ? "■ YT" : "● BSKY"}</td>` : ""}<td class="dir num">${fmtIndice(a.magnitude)}</td>
         <td>${escapar(a.placaNome)}</td><td>${a.status === "encerrado" ? "encerrada" : a.status === "ativo" ? "ativa" : "monitorando"}</td></tr>`).join("")}
-      </tbody></table>
+      </tbody></table></div>
       ${listaCrises[0]?.laudo ? `<p class="secundario" style="margin-top:8px;font-size:12.5px">${escapar(traduzirRelatorio(listaCrises[0].laudo.split(/\n{2,}/)[0]))}</p>` : ""}`;
 
   // Tópicos.
   const placas = principal.placas.slice().sort((a, b) => b.volume - a.volume).slice(0, 8);
   $("[data-r-topicos]").innerHTML = !placas.length ? '<p class="secundario">Sem tópicos calculados para esta seleção.</p>'
-    : `<table class="tabela"><thead><tr><th>Tópico</th><th>Termos</th><th class="dir">Menções</th><th class="dir">Cresc. 7 d</th><th class="dir">Sentimento</th></tr></thead><tbody>
+    : `<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Tópico</th><th>Termos</th><th class="dir">Menções</th><th class="dir">Cresc. 7 d</th><th class="dir">Sentimento</th></tr></thead><tbody>
       ${placas.map((t) => `<tr><td>${escapar(t.nome)}</td><td class="mono" style="font-size:11.5px">${escapar(t.termos.join(" · "))}</td>
         <td class="dir num">${int(t.volume)}</td><td class="dir num">${sinal(t.crescimento)}</td><td class="dir num">${fmtScore(t.sentimento)}</td></tr>`).join("")}
-      </tbody></table>`;
+      </tbody></table></div>`;
 
   $("[data-r-rodape]").textContent = `SISMO · dados públicos do Bluesky e do YouTube · autores anonimizados (LGPD) · índice de crise = min(10; 2,6·ln(1+z)) · ${location.host}${location.pathname}`;
 }

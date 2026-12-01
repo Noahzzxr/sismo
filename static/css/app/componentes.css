@@ -12,6 +12,9 @@ button, input, select { font: inherit; color: inherit; }
 a { color: inherit; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--destaque); outline-offset: 1px; border-radius: 2px; }
+.pular { position: absolute; left: 8px; top: -40px; z-index: 100; padding: 6px 10px; background: var(--texto); color: var(--superficie); border-radius: var(--raio); }
+.pular:focus { top: 8px; }
+#conteudo:focus { outline: none; }
 .num, .mono { font-family: var(--fonte-mono); font-variant-numeric: tabular-nums; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .secundario { color: var(--texto-2); }
@@ -67,12 +70,15 @@ a { color: inherit; }
 .cabecalho-tela .secundario { font-size: var(--t-corpo-g); }
 
 /* -------------------------------------------------------------- Barra de filtros */
+.topo { position: sticky; top: 0; z-index: 20; }
 .filtros {
-  position: sticky; top: 0; z-index: 20; min-height: var(--topo); flex-wrap: wrap; row-gap: var(--e2);
+  min-height: var(--topo); flex-wrap: wrap; row-gap: var(--e2);
   display: flex; align-items: center; gap: var(--e3); padding: 10px var(--e6);
   background: var(--superficie); border-bottom: 1px solid var(--borda);
 }
 .filtros .espaco { flex: 1; }
+.filtros-campos { display: contents; }
+.filtros .filtros-resumo { display: none; }
 .campo-filtro { display: flex; align-items: center; gap: var(--e2); }
 .campo-filtro > .rotulo-secao { font-size: 10.5px; }
 .select {
@@ -239,7 +245,26 @@ kbd {
   .lateral-marca, .lateral-rodape { display: none; }
   .nav { flex-direction: row; justify-content: space-around; width: 100%; padding: 6px; }
   .nav a { flex-direction: column; height: auto; gap: 2px; padding: 4px; font-size: 10px; }
-  .filtros { height: auto; flex-wrap: wrap; padding: var(--e2) var(--e4); gap: var(--e2); position: static; }
+  .topo { position: static; }
+  .filtros { height: auto; flex-wrap: wrap; padding: var(--e2) var(--e4); gap: var(--e2); }
+  /* Filtros num painel recolhível: um botão com o resumo + a busca na mesma linha. */
+  .filtros .filtros-resumo { display: inline-flex; flex: 1; min-width: 0; justify-content: flex-start; }
+  .filtros-resumo [data-resumo-texto] { overflow: hidden; text-overflow: ellipsis; }
+  .filtros-resumo[aria-expanded="true"] { border-color: var(--destaque); }
+  .filtros .espaco { display: none; }
+  .filtros-campos { display: none; order: 3; width: 100%; gap: var(--e3); padding: var(--e2) 0; }
+  .filtros[data-aberto] .filtros-campos { display: grid; }
+  .filtros-campos .campo-filtro { display: grid; gap: 4px; min-width: 0; }
+  .filtros-campos .segmentado { display: flex; overflow-x: auto; max-width: 100%; }
+  .filtros-campos .segmentado button { flex: 1 0 auto; height: 32px; }
+  .filtros-campos .select { width: 100%; height: 36px; }
+  .filtros-campos .popover { position: static; width: auto !important; margin-top: var(--e2); }
+  .filtros [data-chip] { order: 4; width: 100%; display: flex; flex-wrap: wrap; gap: var(--e2); }
+  .filtros [data-chip]:empty { display: none; }
+  .botao-comando { flex: none; }
+  .botao-comando kbd { display: none; }
+  /* Alvos de toque de pelo menos 40 px. */
+  .nav a { min-height: 44px; min-width: 44px; justify-content: center; }
   .conteudo { padding: var(--e3) var(--e4) 80px; }
   .kpis { grid-auto-columns: minmax(150px, 70%); scroll-snap-type: x mandatory; }
   .kpi { scroll-snap-align: start; }
@@ -380,11 +405,11 @@ kbd {
 @media (max-width: 1100px) { .replay-grade { grid-template-columns: 1fr; } }
 
 /* --------------------------------------------------------------- Relatório */
-.relatorio { display: grid; gap: var(--e5); background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); padding: var(--e8); max-width: 1100px; }
+.relatorio { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e5); background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); padding: var(--e8); max-width: 1100px; }
 .relatorio-capa { border-bottom: 2px solid var(--texto); padding-bottom: var(--e4); }
 .relatorio-marca { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--texto-2); }
 .relatorio-titulo { font-size: 30px; font-weight: 600; letter-spacing: -.01em; margin: 10px 0 4px; }
-.relatorio-secao { display: grid; gap: var(--e2); }
+.relatorio-secao { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e2); }
 .relatorio-secao > .rotulo-secao { color: var(--texto); border-bottom: 1px solid var(--borda); padding-bottom: 4px; }
 .relatorio-conclusoes { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.55; max-width: 90ch; }
 .relatorio-conclusoes b { font-weight: 600; }
@@ -406,4 +431,14 @@ kbd {
   .kpis { grid-auto-flow: row; grid-template-columns: repeat(5, 1fr); overflow: visible; }
   .tabela td, .tabela th { height: auto; padding: 4px 6px; }
   a { text-decoration: none; }
+}
+
+/* --------------------------------------------------------------- Telas estreitas (complementos) */
+@media (max-width: 720px) {
+  .relatorio { padding: var(--e4); }
+  .cabecalho-tela > span[style*="margin-left:auto"] { margin-left: 0 !important; }
+  .relatorio-titulo { font-size: 22px; }
+  .titulo-tela { font-size: 20px; }
+  .painel-cabeca .acoes { margin-left: 0; width: 100%; flex-wrap: wrap; }
+  .grafico svg { max-width: 100%; }
 }
