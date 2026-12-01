@@ -21,6 +21,7 @@
   {% block head %}{% endblock %}
 </head>
 <body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
 <div class="app">
   <aside class="lateral" aria-label="Navegação principal">
     <div class="lateral-marca"><span data-icone="sismo"></span><span class="lateral-texto">SISMO</span></div>
@@ -43,8 +44,8 @@
   </aside>
 
   <div class="principal">
-    <div data-filtros></div>
-    <main class="conteudo" id="conteudo">
+    <header class="topo"><div data-filtros></div></header>
+    <main class="conteudo" id="conteudo" tabindex="-1">
       {% block conteudo %}{% endblock %}
     </main>
   </div>

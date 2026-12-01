@@ -18,7 +18,9 @@ const marcas = await prepararTela({ todas: true });
 // Crises ficam mais úteis olhando o mês: 30 dias por padrão quando não há período na URL.
 if (!new URLSearchParams(location.search).get("periodo")) definir({ periodo: "30d" });
 
-let todas = [], historicos = {}, status = "todos", carregadoFonte = null;
+// Status também pela URL (?status=ativo), usado pela barra de comando ("crises ativas").
+const statusUrl = new URLSearchParams(location.search).get("status");
+let todas = [], historicos = {}, status = ["ativo", "monitorando", "encerrado"].includes(statusUrl) ? statusUrl : "todos", carregadoFonte = null;
 const ROTULO_STATUS = { ativo: "ativa", monitorando: "monitorando", encerrado: "encerrada" };
 
 const kpis = kpiStrip($("[data-kpis]"));
@@ -30,10 +32,11 @@ const criarSerie = (el, altura = 180, rotulos = true) => serieTemporal(el, {
 });
 const serie = criarSerie($("[data-serie]"));
 const parSerie = parDeGraficos($("[data-serie-par]"), (el) => criarSerie(el, 160, false));
-segmentado($("[data-status]"), [
+const seletorStatus = segmentado($("[data-status]"), [
   { valor: "todos", rotulo: "Todas" }, { valor: "ativo", rotulo: "Ativas" },
   { valor: "monitorando", rotulo: "Monitorando" }, { valor: "encerrado", rotulo: "Encerradas" },
 ], status, (v) => { status = v; render(obter()); }, { rotulo: "Status" });
+window.addEventListener("sismo:status-crise", (ev) => { status = ev.detail; seletorStatus.marcar(status); render(obter()); });
 
 const tabela = dataTable($("[data-tabela]"), {
   rotulo: "Crises registradas", chaveLinha: (a) => a.id, ordenacao: { chave: "inicio", dir: -1 },
@@ -107,7 +110,7 @@ function render(e) {
   const visiveis = daMarca.filter((a) => (a.fim || Date.now()) >= de && a.inicio <= ate && (status === "todos" || a.status === status));
 
   // Índice: maior valor entre as marcas escolhidas, em cada instante (por rede no Lado a lado).
-  const faixasDe = (lista) => lista.map((a) => ({ de: a.inicio, ate: a.fim || Date.now(), rotulo: `${escolhidas.length > 1 ? `${a.estacaoNome} · ` : ""}${fmtIndice(a.magnitude)}` }));
+  const faixasDe = (lista) => lista.map((a) => ({ de: a.inicio, ate: a.fim || Date.now(), peso: a.magnitude, rotulo: `${escolhidas.length > 1 ? `${a.estacaoNome} · ` : ""}${fmtIndice(a.magnitude)}` }));
   const limite = escolhidas.length === 1 ? { valor: magnitudeDeZ(escolhidas[0].sensibilidade), rotulo: `limite ${fmtIndice(magnitudeDeZ(escolhidas[0].sensibilidade))}` } : null;
   $("[data-serie]").hidden = lado;
   $("[data-serie-par]").hidden = !lado;

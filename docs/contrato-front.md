@@ -79,6 +79,14 @@ Leitura pública; escrita exige usuário autenticado. Erros vêm como `{"detail"
 | GET | `/api/abalos/?dias=30&estacao=<slug>&status=ativo,monitorando&fonte=bluesky\|youtube` | lista de **Abalo**. Sem `fonte`: crises combinadas (original); com `fonte`: crises detectadas naquela rede; `fonte` inválida = 400 | Crises, contador |
 | GET | `/api/abalos/<codigo>/` | **Abalo detalhado**. 404 se não existir | Detalhe da crise |
 | GET | `/api/status/` | **Status** | barra de status das fontes (a cada 60 s) |
+| GET | `/api/posts/?estacao=&fonte=&sentimento=&tipo=&de=&ate=&busca=` | posts paginados (`count`, `next`, `previous`, `results`; 50 por página) | API pública (etapa 8) |
+| GET | `/api/posts/<id>/` | um post | API pública |
+| GET | `/api/metricas/?estacao=<slug>&fonte=&horas=24&passo=15\|60\|1440` | `{estacao, fonte, passo_min, janelas: [{inicio, volume, pos, neu, neg, engajamento, score_medio, taxa_neg}]}` | API pública |
+| GET | `/api/topicos/?estacao=<slug>&fonte=` | tópicos da última execução: `[{id, estacao, fonte, rotulo, termos, volume, sentimento_medio, crescimento, inicio_janela, fim_janela}]` | API pública |
+| GET | `/api/tendencias/?estacao=<slug>&fonte=&limite=20` | `{estacao, fonte, janela_atual, base, termos: [...], hashtags: [...]}` | API pública |
+| GET | `/api/comparativo/?estacoes=a,b,c&fonte=&dias=30` | `{fonte, dias, estacoes: [{estacao, nome, mencoes, participacao, taxa_neg, score, abalos, maior_magnitude}]}` | API pública |
+| POST | `/api/token/` (`username`, `password`) | `{token}` para `Authorization: Token <chave>` | integrações |
+| GET | `/api/docs/`, `/api/redoc/`, `/api/schema/` | Swagger, Redoc e OpenAPI 3 (em português) | documentação |
 
 ---
 
@@ -249,3 +257,7 @@ Interface que as telas usam (todas as funções são assíncronas, exceto `conec
 | 2026-11-30 | `etapa8-front-fontes` | Passo 4: Marcas, Tópicos, Crises (lista e detalhe) e Comparativo no novo front, consumindo os mesmos endpoints. Nenhum endpoint ou evento novo. Links antigos `?estacao=` e `?estacoes=` continuam aceitos (convertidos para `marca`/`marcas`). Relatórios (`/laudo/<estacao>/`) segue no legado até o passo 8. O texto do relatório da crise é traduzido para o vocabulário da interface no front (`static/js/app/vocabulario.js`). |
 | 2026-11-30 | `etapa8-front-fontes` | Passo 5 (back-end, só adições): `fonte`, `participacao`, `fonteDominante`, `notificar`, `duplicadoDe` nos abalos; `por_fonte` no `metricas.tick`; `abalos.ativos` deduplicado. `MetricWindow`, `Topic` e `Quake` ganharam `source` (vazio = combinado); `MetricWindow.objects` continua devolvendo só o combinado (`MetricWindow.todas` traz as linhas por fonte). Endpoints sem `fonte` respondem como antes. |
 | 2026-11-30 | `etapa8-front-fontes` | Passo 6: parâmetro `fonte` em `/api/estacoes/<slug>/historico/` e `/api/abalos/` (antecipado do passo 7, porque as telas precisam dele); `historico` ganhou o campo `fonte`. Limites de requisição: 600/min sem login e 1200/min com login; o front repete pedidos recusados com 429 respeitando `Retry-After`. |
+| 2026-12-01 | `etapa8-front-fontes` | Passo 7 (etapa 8): endpoints novos `posts`, `metricas`, `topicos`, `tendencias`, `comparativo`, `token`, `schema`, `docs`, `redoc`. Todos aceitam `fonte`; parâmetros inválidos devolvem 400 com a mensagem em português. Endpoints existentes sem mudança de comportamento. |
+| 2026-12-01 | `etapa8-front-fontes` | Passo 8: Relatórios no novo front (`/laudo/<estacao>/`, impressão A4 e CSV); `/laudo/` redireciona para a primeira marca cadastrada. Barra de comando, replay (consome `/api/posts/` com `de`/`ate`), atalhos e modo apresentação só no front. Nenhum endpoint novo. Todo o front legado está fora das rotas. |
+| 2026-12-01 | `etapa8-front-fontes` | Passo 9: modo demonstração. Comandos `popular_demo` (4 marcas fictícias, 30 dias nas duas redes, crises passadas pelo detector real; posts com prefixo `demo:`) e `simular --estacao --abalo-em --fonte bluesky\|youtube\|ambas` (injeta pelo pipeline real; prefixo `sim:`; `--limpar` remove). Nenhum endpoint novo nem mudança de formato. |
+| 2026-12-01 | `etapa8-front-fontes` | Passo 10: só front e documentação. Barra de filtros dentro de `<header class="topo">`; no celular vira painel recolhível (botão de resumo). Link “Pular para o conteúdo”, contraste de `--texto-3` ≥ 4,5:1, axe-core sem violações em todas as telas. Documentação em `docs/` e `README.md`. Nenhum endpoint novo. |

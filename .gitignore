@@ -8,3 +8,8 @@ node_modules/
 static/legacy/css/sismo.css
 .pytest_cache/
 .coverage
+
+# Pacote portátil (gerado para o .zip, não versionado)
+/python/
+/modelos/
+/.venv-unix/

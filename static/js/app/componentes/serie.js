@@ -43,13 +43,20 @@ export function intervaloTicks(span, largura) {
   const d = [1, 2, 5, 7, 14].find((n) => span / (n * 864e5) <= max) || 30;
   return d3.timeDay.every(d);
 }
+/** Remove ticks a menos de 48 px do anterior (ex.: 29/11 e 01/12 quando o mês vira). */
+function espacar(ticks, escala, minimo = 48) {
+  const saida = [];
+  for (const t of ticks) if (!saida.length || escala(t) - escala(saida.at(-1)) >= minimo) saida.push(t);
+  return saida;
+}
 const duracao = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 160);
 
 export function serieTemporal(container, {
-  altura = 220, tipo = "linhas", camadas = [], formatoY = (v) => int(v), formatoLeitura = null, limiar = null,
+  altura = 220, tipo = "linhas", camadas = [], formatoY = null, formatoLeitura = null, limiar = null,
   brush = true, aoSelecionar = null, grupo = "tela", rotulosDiretos = true, descricao = "",
   margem = {}, eixoX = true, dominioY = null, pontos = false,
 } = {}) {
+  const fmtY = formatoY || ((v) => int(v));
   container.classList.add("grafico");
   container.setAttribute("role", "img");
   if (descricao) container.setAttribute("aria-label", descricao);
@@ -107,15 +114,17 @@ export function serieTemporal(container, {
     ) * 1.08 || 1;
     y.domain([dominioY ? dominioY[0] : 0, maxY]).nice(4);
 
+    // Contagens: só ticks inteiros (evita "0, 0, 1, 1" quando o máximo é pequeno).
+    const marcasY = formatoY ? y.ticks(4) : y.ticks(4).filter(Number.isInteger);
     gGrade.attr("transform", `translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat(""));
+      .call(d3.axisLeft(y).tickValues(marcasY).tickSize(-(W - m.l - m.r)).tickFormat(""));
     gEixoY.attr("transform", `translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(4).tickSize(0).tickPadding(8).tickFormat(formatoY))
+      .call(d3.axisLeft(y).tickValues(marcasY).tickSize(0).tickPadding(8).tickFormat(fmtY))
       .call((g) => g.select(".domain").remove());
     if (eixoX) {
       const span = dom[1] - dom[0];
       gEixoX.attr("transform", `translate(0,${H - m.b})`)
-        .call(d3.axisBottom(x).ticks(intervaloTicks(span, W - m.l - m.r)).tickSizeOuter(0).tickSize(3)
+        .call(d3.axisBottom(x).tickValues(espacar(x.ticks(intervaloTicks(span, W - m.l - m.r)), x)).tickSizeOuter(0).tickSize(3)
           .tickFormat((t) => (span > 2 * 864e5 ? formatarDia(t) : formatarHora(t))));
     }
 
@@ -125,13 +134,29 @@ export function serieTemporal(container, {
     fxEnter.append("rect").attr("class", "faixa-crise");
     fxEnter.append("text").attr("class", "faixa-crise-rotulo");
     fx.exit().remove();
-    gFaixas.selectAll("g").each(function (f) {
+    const ocupados = [];  // rótulos já desenhados: crises simultâneas (combinado e por rede) não se sobrepõem
+    gFaixas.selectAll("g").sort((p, q) => (q.peso ?? 0) - (p.peso ?? 0) || p.de - q.de).each(function (f) {
       const a = Math.max(x.range()[0], x(f.de)), b = Math.min(x.range()[1], x(f.ate));
       d3.select(this).select("rect").attr("x", a).attr("width", Math.max(2, b - a)).attr("y", m.t).attr("height", H - m.b - m.t);
       // Rótulo dentro da área: à direita da faixa, ou alinhado ao fim se a faixa está colada na borda.
       const perto = a > x.range()[1] - 150;
-      d3.select(this).select("text").attr("x", perto ? b - 3 : a + 3).attr("text-anchor", perto ? "end" : "start")
+      const t = d3.select(this).select("text").attr("x", perto ? b - 3 : a + 3).attr("text-anchor", perto ? "end" : "start")
         .attr("y", m.t + 10).text(f.rotulo || "");
+      // Telas estreitas: mantém o rótulo dentro da área do gráfico (ou mostra só o índice, depois do "·").
+      const [x0, x1] = x.range(), caber = () => {
+        const w = t.node().getComputedTextLength?.() || 0;
+        const ini = perto ? b - 3 - w : a + 3;
+        if (ini < x0 + 2) t.attr("text-anchor", "start").attr("x", x0 + 3);
+        else if (ini + w > x1 - 2) t.attr("text-anchor", "end").attr("x", x1 - 3);
+        return w;
+      };
+      if (caber() > (x1 - x0) * 0.6 && f.rotulo?.includes("·")) { t.text(f.rotulo.split("·").pop().trim()); caber(); }
+      const caixa = t.node().getBBox?.();
+      if (caixa && caixa.width) {
+        const colide = ocupados.some(([i, j]) => caixa.x < j + 6 && caixa.x + caixa.width > i - 6);
+        t.attr("visibility", colide ? "hidden" : null);
+        if (!colide) ocupados.push([caixa.x, caixa.x + caixa.width]);
+      }
     });
 
     // Séries.
@@ -216,7 +241,7 @@ export function serieTemporal(container, {
     const span = d1 - d0;
     leitura.attr("hidden", null).html(
       `<div class="hora">${formatarInstante(d.t, span)}</div>` +
-      camadas.slice().reverse().map((c) => `<div class="linha"><span>${c.marcador ? escapar(c.marcador) : `<i class="amostra" style="background:${c.cor || "var(--grafico-1)"}"></i>`}${escapar(c.rotulo)}</span><span>${(formatoLeitura || formatoY)(d[c.chave] ?? 0)}</span></div>`).join(""));
+      camadas.slice().reverse().map((c) => `<div class="linha"><span>${c.marcador ? escapar(c.marcador) : `<i class="amostra" style="background:${c.cor || "var(--grafico-1)"}"></i>`}${escapar(c.rotulo)}</span><span>${(formatoLeitura || fmtY)(d[c.chave] ?? 0)}</span></div>`).join(""));
     const lw = leitura.node().offsetWidth;
     leitura.style("left", `${px + 12 + lw > W ? px - lw - 12 : px + 12}px`);
   }

@@ -250,7 +250,7 @@ function horasDosPosts(lista, eixo) {
 }
 const variacao = (a, b) => (b ? a / b - 1 : null);
 const linhasDe = (horas) => horas.map((h) => ({ t: h.t, neg: h.vol * h.neg, pos: h.vol * (h.pos ?? 0), neu: Math.max(0, h.vol * (1 - h.neg - (h.pos ?? 0))), indice: h.indice ?? 0 }));
-const faixasDe = (hist) => hist.abalos.map((a) => ({ de: a.inicio, ate: a.fim || Date.now(), rotulo: `${a.id} · ${fmtIndice(a.magnitude)}` }));
+const faixasDe = (hist) => hist.abalos.map((a) => ({ de: a.inicio, ate: a.fim || Date.now(), peso: a.magnitude, rotulo: `${a.id} · ${fmtIndice(a.magnitude)}` }));
 
 // --- Renderização ----------------------------------------------------------------
 function render(e) {

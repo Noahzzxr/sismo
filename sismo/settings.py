@@ -178,9 +178,19 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "SISMO API",
-    "DESCRIPTION": "API do SISMO, o sismógrafo da opinião pública: estações, posts, "
-    "métricas, placas (tópicos), tendências e abalos.",
+    "DESCRIPTION": (
+        "API do SISMO: monitoramento de reputação de marcas no Bluesky e no YouTube.\n\n"
+        "Recursos: estações (marcas), posts, métricas em janelas de 15 min, tópicos (TF-IDF + NMF), "
+        "tendências, abalos (crises) e comparativo.\n\n"
+        "**Fonte:** os endpoints de dados aceitam `?fonte=bluesky|youtube`; sem o parâmetro (ou com "
+        "`combinado`), os dados somam todas as redes.\n\n"
+        "**Autenticação:** leitura pública. Escrita exige sessão (login no admin) ou token "
+        "(`Authorization: Token <chave>`, obtido em `POST /api/token/`).\n\n"
+        "**Limites:** 600 requisições/min sem login, 1200/min com login (HTTP 429 com `Retry-After`)."
+    ),
     "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 # --- Domínio SISMO ----------------------------------------------------------
