@@ -5,6 +5,7 @@
 import { dados, MODO } from "../dados/fonte.js";
 import { horaCurta, mag } from "../dados/formato.js";
 import { avisar } from "./componentes/avisos.js";
+import { iniciarComando } from "./componentes/comando.js";
 import { icone } from "./componentes/icones.js";
 import { aplicarTema, definir, FONTES, obter } from "./estado.js";
 
@@ -47,6 +48,17 @@ export function iniciarShell() {
     if (alvo.closest?.("input, textarea, select, [contenteditable]") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (/^[1-4]$/.test(ev.key) && document.querySelector("[data-fonte]")) definir({ fonte: FONTES[Number(ev.key) - 1] }, { historico: "push" });
     if (ev.key === "Escape" && obter().selecao) definir({ selecao: null });
+    if (ev.key === "f" || ev.key === "F") alternarApresentacao();
+    if (ev.key === "?") mostrarAtalhos();
+  });
+
+  iniciarComando({ acoes: {
+    tema: () => { definir({ tema: obter().tema === "escuro" ? "claro" : "escuro" }); pintarTema?.(); },
+    csv: exportarCsv, apresentacao: alternarApresentacao, atalhos: mostrarAtalhos,
+  } });
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) delete document.documentElement.dataset.apresentacao;
+    window.dispatchEvent(new CustomEvent("sismo:tema", { detail: { tema: obter().tema } })); // gráficos se redesenham no tamanho novo
   });
 
   atualizarStatus();
@@ -117,4 +129,53 @@ export function definirConexao(estado, texto) {
   if (!el) return;
   el.querySelector(".ponto").dataset.estado = estado === "aberta" ? "vivo" : "parado";
   el.querySelector("span:last-child").textContent = texto;
+}
+
+
+/** Modo apresentação (F): tela cheia, fonte maior, sem navegação lateral. */
+export function alternarApresentacao() {
+  const raiz = document.documentElement;
+  if ("apresentacao" in raiz.dataset) {
+    delete raiz.dataset.apresentacao;
+    if (document.fullscreenElement) document.exitFullscreen?.();
+  } else {
+    raiz.dataset.apresentacao = "";
+    raiz.requestFullscreen?.().catch(() => { /* tela cheia negada: mantém só a fonte maior */ });
+  }
+  window.dispatchEvent(new CustomEvent("sismo:tema", { detail: { tema: obter().tema } }));
+}
+
+/** Exportar CSV: a tela atual exporta se souber; senão abre o relatório já exportando. */
+export function exportarCsv() {
+  if (typeof window.sismoExportarCsv === "function") { window.sismoExportarCsv(); return; }
+  const e = obter();
+  const q = new URLSearchParams(location.search);
+  q.set("exportar", "1");
+  location.href = `/laudo/${encodeURIComponent(e.marca && e.marca !== "todas" ? e.marca : "")}/?${q}`;
+}
+
+const ATALHOS = [
+  ["Ctrl K", "Barra de comando (buscar, filtrar, navegar)"], ["1 · 2 · 3 · 4", "Fonte: Combinado · Bluesky · YouTube · Lado a lado"],
+  ["J · K", "Próxima / anterior linha do feed"], ["Enter", "Abrir o post selecionado"], ["Esc", "Limpar o período selecionado"],
+  ["F", "Modo apresentação (tela cheia)"], ["Espaço", "Replay da crise: tocar / pausar"], ["?", "Esta lista"],
+];
+function mostrarAtalhos() {
+  let el = document.getElementById("atalhos");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "atalhos";
+    el.className = "comando-fundo nao-imprimir";
+    el.innerHTML = `<div class="comando atalhos" role="dialog" aria-modal="true" aria-labelledby="t-atalhos">
+      <div class="painel-cabeca" style="padding:14px 16px 0"><h2 class="rotulo-secao" id="t-atalhos">Atalhos de teclado</h2>
+        <span class="acoes"><button type="button" class="botao botao-icone" data-fechar aria-label="Fechar">${icone("fechar")}</button></span></div>
+      <dl>${ATALHOS.map(([k, d]) => `<dt>${k.split(" · ").map((x) => `<kbd>${x}</kbd>`).join(" ")}</dt><dd>${d}</dd>`).join("")}</dl></div>`;
+    document.body.appendChild(el);
+    const fechar = () => { el.hidden = true; el.dataset.aberto = "0"; };
+    el.querySelector("[data-fechar]").addEventListener("click", fechar);
+    el.addEventListener("pointerdown", (ev) => { if (ev.target === el) fechar(); });
+    el.addEventListener("keydown", (ev) => { if (ev.key === "Escape" || ev.key === "?") { ev.stopPropagation(); fechar(); } });
+  }
+  el.hidden = !(el.dataset.aberto !== "1");
+  el.dataset.aberto = el.hidden ? "0" : "1";
+  if (!el.hidden) el.querySelector("[data-fechar]").focus();
 }

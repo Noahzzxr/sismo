@@ -5,9 +5,8 @@ As telas são "cascas": o conteúdo é montado no navegador pela camada de dados
 em static/js/dados/fonte.js (API REST + WebSocket, ou simulador de reserva).
 
 Transição de front (branch etapa8-front-fontes): todas as telas usam o novo
-front (templates/app/), exceto Relatórios (/laudo/), servido do front legado
-(templates/legacy/, static/legacy/) até ser refeito no passo 8. As demais
-telas legadas ficaram fora das rotas.
+front (templates/app/). O front anterior ficou em templates/legacy/ e
+static/legacy/, fora das rotas, como referência.
 """
 from django.conf import settings
 from django.http import Http404
@@ -70,11 +69,14 @@ def comparativo(request):
 
 
 def laudo_indice(request):
-    return redirect("dashboard:laudo", estacao="ifood")
+    from core.models import Station
+
+    primeira = Station.objects.order_by("code").values_list("slug", flat=True).first()
+    return redirect("dashboard:laudo", estacao=primeira or "ifood")
 
 
 def laudo(request, estacao):
-    return render(request, "legacy/laudo.html", _ctx("laudo", estacao=estacao))
+    return render(request, "app/relatorio.html", _ctx("laudo", estacao=estacao))
 
 
 def componentes(request):

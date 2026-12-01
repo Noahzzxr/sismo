@@ -18,7 +18,9 @@ const marcas = await prepararTela({ todas: true });
 // Crises ficam mais úteis olhando o mês: 30 dias por padrão quando não há período na URL.
 if (!new URLSearchParams(location.search).get("periodo")) definir({ periodo: "30d" });
 
-let todas = [], historicos = {}, status = "todos", carregadoFonte = null;
+// Status também pela URL (?status=ativo), usado pela barra de comando ("crises ativas").
+const statusUrl = new URLSearchParams(location.search).get("status");
+let todas = [], historicos = {}, status = ["ativo", "monitorando", "encerrado"].includes(statusUrl) ? statusUrl : "todos", carregadoFonte = null;
 const ROTULO_STATUS = { ativo: "ativa", monitorando: "monitorando", encerrado: "encerrada" };
 
 const kpis = kpiStrip($("[data-kpis]"));
@@ -30,10 +32,11 @@ const criarSerie = (el, altura = 180, rotulos = true) => serieTemporal(el, {
 });
 const serie = criarSerie($("[data-serie]"));
 const parSerie = parDeGraficos($("[data-serie-par]"), (el) => criarSerie(el, 160, false));
-segmentado($("[data-status]"), [
+const seletorStatus = segmentado($("[data-status]"), [
   { valor: "todos", rotulo: "Todas" }, { valor: "ativo", rotulo: "Ativas" },
   { valor: "monitorando", rotulo: "Monitorando" }, { valor: "encerrado", rotulo: "Encerradas" },
 ], status, (v) => { status = v; render(obter()); }, { rotulo: "Status" });
+window.addEventListener("sismo:status-crise", (ev) => { status = ev.detail; seletorStatus.marcar(status); render(obter()); });
 
 const tabela = dataTable($("[data-tabela]"), {
   rotulo: "Crises registradas", chaveLinha: (a) => a.id, ordenacao: { chave: "inicio", dir: -1 },

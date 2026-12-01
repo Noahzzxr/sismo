@@ -11,9 +11,14 @@ import { serieTemporal } from "../componentes/serie.js";
 import { celulas, dataTable } from "../componentes/tabela.js";
 import { $, engajamento, fmtIndice, plural } from "../tela.js";
 import { iniciarShell } from "../shell.js";
+import { barraFiltros } from "../componentes/filtros.js";
+import { montarReplay, postsDaCrise } from "../componentes/replay.js";
+import { assinar } from "../estado.js";
+import { magnitudeDeZ } from "../../dados/sim.js";
 import { traduzirRelatorio } from "../vocabulario.js";
 
 iniciarShell();
+barraFiltros($("[data-filtros]"), { mostrarMarca: false, mostrarPeriodo: false });
 const codigo = $("[data-crise]").dataset.crise;
 const ROTULO_STATUS = { ativo: "ativa", monitorando: "monitorando", encerrado: "encerrada" };
 const ab = await dados.abalo(codigo);
@@ -114,4 +119,17 @@ function montar(ab) {
     : '<p class="secundario">Nenhum pico secundário registrado.</p>';
 
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && selecao) aoSelecionar(null); });
+
+  // Replay: menções do período da crise (API pública /api/posts/).
+  (async () => {
+    const [posts, estacoes] = await Promise.all([
+      postsDaCrise(ab.estacao, ab.inicio - 30 * 60e3, Math.min(Date.now(), (ab.fim || Date.now()) + 10 * 60e3)),
+      dados.estacoes(),
+    ]);
+    const est = estacoes.find((m) => m.slug === ab.estacao);
+    const alvo = $("[data-replay]");
+    if (!posts.length) { alvo.innerHTML = '<p class="secundario">Sem menções carregadas para reproduzir.</p>'; return; }
+    const replay = montarReplay(alvo, ab, posts, { limite: magnitudeDeZ(est?.sensibilidade ?? 2.5) });
+    assinar((e) => replay.definirLado(e.fonte === "lado"));
+  })();
 }

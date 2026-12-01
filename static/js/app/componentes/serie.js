@@ -46,10 +46,11 @@ export function intervaloTicks(span, largura) {
 const duracao = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 160);
 
 export function serieTemporal(container, {
-  altura = 220, tipo = "linhas", camadas = [], formatoY = (v) => int(v), formatoLeitura = null, limiar = null,
+  altura = 220, tipo = "linhas", camadas = [], formatoY = null, formatoLeitura = null, limiar = null,
   brush = true, aoSelecionar = null, grupo = "tela", rotulosDiretos = true, descricao = "",
   margem = {}, eixoX = true, dominioY = null, pontos = false,
 } = {}) {
+  const fmtY = formatoY || ((v) => int(v));
   container.classList.add("grafico");
   container.setAttribute("role", "img");
   if (descricao) container.setAttribute("aria-label", descricao);
@@ -107,10 +108,12 @@ export function serieTemporal(container, {
     ) * 1.08 || 1;
     y.domain([dominioY ? dominioY[0] : 0, maxY]).nice(4);
 
+    // Contagens: só ticks inteiros (evita "0, 0, 1, 1" quando o máximo é pequeno).
+    const marcasY = formatoY ? y.ticks(4) : y.ticks(4).filter(Number.isInteger);
     gGrade.attr("transform", `translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat(""));
+      .call(d3.axisLeft(y).tickValues(marcasY).tickSize(-(W - m.l - m.r)).tickFormat(""));
     gEixoY.attr("transform", `translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(4).tickSize(0).tickPadding(8).tickFormat(formatoY))
+      .call(d3.axisLeft(y).tickValues(marcasY).tickSize(0).tickPadding(8).tickFormat(fmtY))
       .call((g) => g.select(".domain").remove());
     if (eixoX) {
       const span = dom[1] - dom[0];
@@ -216,7 +219,7 @@ export function serieTemporal(container, {
     const span = d1 - d0;
     leitura.attr("hidden", null).html(
       `<div class="hora">${formatarInstante(d.t, span)}</div>` +
-      camadas.slice().reverse().map((c) => `<div class="linha"><span>${c.marcador ? escapar(c.marcador) : `<i class="amostra" style="background:${c.cor || "var(--grafico-1)"}"></i>`}${escapar(c.rotulo)}</span><span>${(formatoLeitura || formatoY)(d[c.chave] ?? 0)}</span></div>`).join(""));
+      camadas.slice().reverse().map((c) => `<div class="linha"><span>${c.marcador ? escapar(c.marcador) : `<i class="amostra" style="background:${c.cor || "var(--grafico-1)"}"></i>`}${escapar(c.rotulo)}</span><span>${(formatoLeitura || fmtY)(d[c.chave] ?? 0)}</span></div>`).join(""));
     const lw = leitura.node().offsetWidth;
     leitura.style("left", `${px + 12 + lw > W ? px - lw - 12 : px + 12}px`);
   }
