@@ -33,6 +33,19 @@ Projeto de TCC — SENAI.
 - **API REST** documentada em `/api/docs/` (Swagger), com o parâmetro `fonte` em todos os endpoints.
 - **Modo demonstração:** marcas fictícias com 30 dias de histórico e simulação de crise ao vivo.
 
+## Pacote completo para Windows (sem instalar nada)
+
+Na página [Releases](https://github.com/Noahzzxr/sismo/releases) está o `sismo-windows.zip`, com tudo: código, `.env`, banco com os dados coletados, modelos de linguagem e Python embutido.
+
+1. Baixe e extraia o `.zip` numa pasta.
+2. Dê dois cliques em `INICIAR.bat`.
+
+Para gerar um pacote novo a partir do seu ambiente:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\empacotar_windows.ps1   # gera dist\sismo-windows.zip
+```
+
 ## Rodar em 1 minuto (local, sem Docker)
 
 ```bash
