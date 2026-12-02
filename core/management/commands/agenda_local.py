@@ -9,7 +9,7 @@ import time
 
 from celery import current_app
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 
 class Command(BaseCommand):
@@ -20,10 +20,16 @@ class Command(BaseCommand):
         parser.add_argument("--uma-vez", action="store_true", help="Executa cada tarefa uma vez e sai.")
 
     def handle(self, sem_coleta=False, uma_vez=False, **o):
+        # autodiscover_tasks() é preguiçoso: só importa os tasks.py quando um worker
+        # sobe. Sem worker, é preciso forçar a importação para registrar as tarefas.
+        current_app.loader.import_default_modules()
         agenda = {nome: cfg for nome, cfg in settings.CELERY_BEAT_SCHEDULE.items()
                   if not (sem_coleta and cfg["task"].startswith("sources."))}
+        faltando = [cfg["task"] for cfg in agenda.values() if cfg["task"] not in current_app.tasks]
+        if faltando:
+            raise CommandError(f"Tarefas não registradas no Celery: {', '.join(faltando)}")
         proxima = {nome: 0.0 for nome in agenda}
-        self.stdout.write(self.style.SUCCESS(f"Agenda local com {len(agenda)} tarefas: {', '.join(agenda)}"))
+        self.escrever(self.style.SUCCESS(f"Agenda local com {len(agenda)} tarefas: {', '.join(agenda)}"))
         while True:
             agora = time.monotonic()
             for nome, cfg in agenda.items():
@@ -31,11 +37,20 @@ class Command(BaseCommand):
                     continue
                 inicio = time.monotonic()
                 try:
-                    current_app.tasks[cfg["task"]].apply()
-                    self.stdout.write(f"{time.strftime('%H:%M:%S')} ok   {nome} ({time.monotonic() - inicio:.1f}s)")
+                    # apply() não propaga a exceção da tarefa: ela fica no resultado.
+                    resultado = current_app.tasks[cfg["task"]].apply()
+                    if resultado.failed():
+                        raise resultado.result
+                    self.escrever(f"{time.strftime('%H:%M:%S')} ok   {nome} ({time.monotonic() - inicio:.1f}s)")
                 except Exception as exc:
-                    self.stderr.write(f"{time.strftime('%H:%M:%S')} erro {nome}: {exc}")
+                    self.escrever(f"{time.strftime('%H:%M:%S')} erro {nome}: {exc!r}", erro=True)
                 proxima[nome] = time.monotonic() + cfg["schedule"]
             if uma_vez:
                 return
             time.sleep(5)
+
+    def escrever(self, msg, erro=False):
+        # flush explícito: com a saída redirecionada para arquivo, o log não fica preso no buffer.
+        saida = self.stderr if erro else self.stdout
+        saida.write(msg)
+        saida.flush()
