@@ -1,6 +1,6 @@
 @echo off
-rem SISMO - modo demonstracao: cria marcas ficticias com 30 dias de historico
-rem e, opcionalmente, simula uma crise ao vivo.
+rem SISMO - modo demonstracao: simula uma crise ao vivo numa marca real
+rem (e, se quiser, cria marcas ficticias com 30 dias de historico).
 setlocal
 cd /d "%~dp0"
 title SISMO - demonstracao
@@ -27,19 +27,23 @@ set "PYTHONIOENCODING=utf-8"
 "%PY%" manage.py migrate --noinput || (pause & exit /b 1)
 
 echo.
-echo  1 - Criar/recriar as marcas de demonstracao (30 dias de historico)
-echo  2 - Simular uma crise ao vivo (deixe o INICIAR.bat aberto e o painel na tela)
-echo  3 - Remover os dados da simulacao
-echo  4 - Remover as marcas de demonstracao
+echo  1 - Simular uma crise ao vivo numa marca real (deixe o INICIAR.bat aberto e o painel na tela)
+echo  2 - Remover os dados da simulacao (rode depois da apresentacao)
+echo  3 - Criar marcas FICTICIAS com 30 dias de historico (mistura dados falsos no painel)
+echo  4 - Remover as marcas ficticias
 echo.
 set /p OP="Escolha (1-4): "
 
-if "%OP%"=="1" "%PY%" manage.py popular_demo
-if "%OP%"=="2" (
-  set /p MARCA="Marca (ex.: lumen, voabem, mercato, pao-dourado, ifood): "
-  set /p REDE="Rede da crise (bluesky, youtube ou ambas): "
+if "%OP%"=="1" (
+  set /p MARCA="Marca (ifood, nubank ou correios) [ifood]: "
+  set /p REDE="Rede da crise (bluesky, youtube ou ambas) [youtube]: "
+  if not defined MARCA set "MARCA=ifood"
+  if not defined REDE set "REDE=youtube"
   call "%PY%" manage.py simular --estacao %%MARCA%% --abalo-em 60s --fonte %%REDE%%
+  echo.
+  echo Depois da apresentacao, rode este arquivo de novo e escolha a opcao 2.
 )
-if "%OP%"=="3" "%PY%" manage.py simular --limpar
+if "%OP%"=="2" "%PY%" manage.py simular --limpar
+if "%OP%"=="3" "%PY%" manage.py popular_demo
 if "%OP%"=="4" "%PY%" manage.py popular_demo --limpar
 pause
