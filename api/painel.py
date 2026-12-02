@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from alerts.models import Quake
 from analysis import tendencias
-from analysis.metricas import JANELA, combinadas, da_fonte
+from analysis.metricas import JANELA, da_fonte
 from analysis.models import Sentiment, Topic
 from analysis.preprocessamento import preprocessar
 from analysis.sismologia import impacto

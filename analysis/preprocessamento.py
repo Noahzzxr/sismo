@@ -67,13 +67,30 @@ class Preprocessado:
 
 @lru_cache(maxsize=1)
 def _stopwords():
+    """Stopwords do nltk; baixa os dados na primeira vez se faltarem (instalação nova)."""
     from nltk.corpus import stopwords
 
-    return {
-        "pt": set(stopwords.words("portuguese")),
-        "en": set(stopwords.words("english")),
-        "es": set(stopwords.words("spanish")),
-    }
+    try:
+        stopwords.words("portuguese")
+    except LookupError:
+        for pacote in ("stopwords", "punkt", "punkt_tab"):
+            try:
+                nltk.download(pacote, quiet=True)
+            except Exception:  # sem internet: segue para o fallback abaixo
+                pass
+    try:
+        return {
+            "pt": set(stopwords.words("portuguese")),
+            "en": set(stopwords.words("english")),
+            "es": set(stopwords.words("spanish")),
+        }
+    except LookupError:
+        # Sem os dados e sem internet: listas mínimas mantêm a análise funcionando.
+        return {
+            "pt": {"a", "o", "e", "de", "do", "da", "que", "em", "um", "uma", "para", "com", "não", "os", "as", "no", "na", "se", "por", "mais", "mas", "eu", "ele", "ela", "isso", "muito", "já", "foi", "meu", "minha", "você"},
+            "en": {"the", "and", "to", "of", "a", "in", "is", "it", "you", "that", "for", "on", "with", "this", "my", "be", "are", "was", "i"},
+            "es": {"el", "la", "de", "que", "y", "en", "los", "las", "por", "con", "para", "una", "es", "lo", "pero", "muy", "yo", "del"},
+        }
 
 
 def sem_acento(s):

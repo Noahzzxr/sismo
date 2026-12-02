@@ -3,6 +3,9 @@ __pycache__/
 *.pyc
 .env
 db.sqlite3
+db.sqlite3-wal
+db.sqlite3-shm
+/dist/
 staticfiles/
 node_modules/
 static/legacy/css/sismo.css

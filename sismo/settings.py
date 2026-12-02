@@ -102,6 +102,13 @@ DATABASES = {
         env.str("DATABASE_URL", default="") or f"sqlite:///{(BASE_DIR / 'db.sqlite3').as_posix()}"
     )
 }
+if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
+    # Servidor, Jetstream e agenda gravam ao mesmo tempo: WAL permite ler enquanto
+    # outro processo grava, e o timeout maior evita "database is locked".
+    DATABASES["default"].setdefault("OPTIONS", {}).update({
+        "timeout": 30,
+        "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
+    })
 
 # --- Redis / Channels / Celery ----------------------------------------------
 REDIS_URL = env("REDIS_URL")

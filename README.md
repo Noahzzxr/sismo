@@ -31,7 +31,20 @@ Projeto de TCC — SENAI.
   - seleção arrastando o gráfico;
   - barra de comando (`Ctrl K`), tema claro e escuro, uso no celular.
 - **API REST** documentada em `/api/docs/` (Swagger), com o parâmetro `fonte` em todos os endpoints.
-- **Modo demonstração:** marcas fictícias com 30 dias de histórico e simulação de crise ao vivo.
+- **Modo demonstração:** simulação de crise ao vivo em uma marca real (removível depois) e, opcionalmente, marcas fictícias com 30 dias de histórico.
+
+## Pacote completo para Windows (sem instalar nada)
+
+Na página [Releases](https://github.com/Noahzzxr/sismo/releases) está o `sismo-windows.zip`, com tudo: código, `.env`, banco com os dados coletados, modelos de linguagem e Python embutido.
+
+1. Baixe e extraia o `.zip` numa pasta.
+2. Dê dois cliques em `INICIAR.bat`.
+
+Para gerar um pacote novo a partir do seu ambiente:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\empacotar_windows.ps1   # gera dist\sismo-windows.zip
+```
 
 ## Rodar em 1 minuto (local, sem Docker)
 
@@ -50,12 +63,14 @@ Abra http://127.0.0.1:8000.
 
 Para coletar dados reais, rode também `python manage.py run_jetstream` e `python manage.py agenda_local`.
 
-Crise ao vivo para apresentação:
+Crise ao vivo para apresentação (em uma marca real, sem marcas fictícias), ou pelo menu do `DEMONSTRACAO.bat`:
 
 ```bash
-python manage.py simular --estacao lumen --abalo-em 90s --fonte youtube
+python manage.py simular --estacao ifood --abalo-em 60s --fonte youtube
 python manage.py simular --limpar
 ```
+
+Roteiro passo a passo: [docs/roteiro-apresentacao.md](docs/roteiro-apresentacao.md).
 
 Instruções completas, incluindo Docker: [docs/instalacao.md](docs/instalacao.md).
 
@@ -79,7 +94,7 @@ SENTIMENT_BACKEND=textblob python -m pytest -q
 
 ## Tecnologias
 
-- **Back-end:** Python 3.12, Django 5.2, Django REST Framework, drf-spectacular, Channels/Daphne, Celery.
+- **Back-end:** Python 3.12 ou 3.13, Django 5.2, Django REST Framework, drf-spectacular, Channels/Daphne, Celery.
 - **Banco e fila:** PostgreSQL ou SQLite, Redis (opcional).
 - **NLP e tópicos:** pysentimiento, NLTK, scikit-learn.
 - **Front:** D3, módulos ES nativos, IBM Plex.
@@ -104,4 +119,4 @@ docs/        documentação
 ## Privacidade
 
 - Autores são guardados apenas como hash SHA-256 com salt (LGPD).
-- As chaves de API ficam no `.env`, que não vai para o Git.
+- As chaves de API ficam no `.env`. Neste repositório o `.env` foi versionado de propósito, para o projeto rodar sem configuração. Em produção, mantenha-o fora do Git e troque as chaves.
