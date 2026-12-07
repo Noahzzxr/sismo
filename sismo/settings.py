@@ -40,6 +40,18 @@ DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
+# Hospedagem: o Hugging Face Spaces informa o domínio público em SPACE_HOST (Render e Railway têm
+# equivalentes). O app aceita esse domínio sozinho, sem precisar configurar ALLOWED_HOSTS à mão.
+for _var in ("SPACE_HOST", "RENDER_EXTERNAL_HOSTNAME", "RAILWAY_PUBLIC_DOMAIN"):
+    _dominio = os.environ.get(_var, "").strip()
+    if _dominio:
+        ALLOWED_HOSTS = [*ALLOWED_HOSTS, _dominio]
+        CSRF_TRUSTED_ORIGINS = [*CSRF_TRUSTED_ORIGINS, f"https://{_dominio}"]
+if os.environ.get("SPACE_HOST") or os.environ.get("RENDER") or os.environ.get("RAILWAY_ENVIRONMENT"):
+    # Atrás do proxy HTTPS da hospedagem.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+
 INSTALLED_APPS = [
     "daphne",  # precisa vir antes de staticfiles para o runserver ASGI
     "django.contrib.admin",

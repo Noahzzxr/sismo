@@ -11,13 +11,18 @@ RUN npm run build:css
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PYTHONUTF8=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/opt/modelos/huggingface \
+    NLTK_DATA=/opt/modelos/nltk_data \
+    PORT=7860
 WORKDIR /app
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends build-essential libpq-dev \
  && rm -rf /var/lib/apt/lists/*
 
+# Modelos baixados no build (fora de /app): o contêiner sobe sem depender do Hugging Face Hub.
 COPY requirements.txt .
 RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
  && pip install -r requirements.txt \
@@ -28,5 +33,12 @@ COPY . .
 COPY --from=css /build/static/legacy/css/sismo.css ./static/legacy/css/sismo.css
 RUN python manage.py collectstatic --noinput
 
-EXPOSE 8000
-CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "sismo.asgi:application"]
+# Hugging Face Spaces roda o contêiner como o usuário 1000: ele precisa ler e escrever aqui.
+RUN useradd -m -u 1000 sismo \
+ && chown -R sismo /app /opt/modelos \
+ && chmod +x scripts/iniciar_nuvem.sh
+USER sismo
+ENV HOME=/home/sismo HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+
+EXPOSE 7860
+CMD ["sh", "scripts/iniciar_nuvem.sh"]
