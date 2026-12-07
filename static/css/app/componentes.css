@@ -177,6 +177,7 @@ kbd {
 .tabela tbody tr[aria-selected="true"] td:first-child { box-shadow: inset 2px 0 0 var(--destaque); }
 .tabela .dir { text-align: right; }
 .tabela .num { white-space: nowrap; }
+.tabela .rotulo-curto { display: none; }
 .tabela .trecho { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabela tr.realce td { animation: realce 2s ease-out; }
 @keyframes realce { from { background: var(--destaque-suave); } to { background: transparent; } }
@@ -238,6 +239,19 @@ kbd {
   .grade-2-1, .grade-telas { grid-template-columns: minmax(0, 1fr); }
   .botao-comando { min-width: 0; }
   .botao-comando .texto-botao { display: none; }
+  /* KPIs quebram em linhas em vez de rolar de lado; a borda vem do fundo entre os cartões. */
+  .kpis { display: flex; flex-wrap: wrap; gap: 1px; background: var(--borda); overflow: hidden; }
+  .kpi { flex: 1 1 170px; background: var(--superficie); }
+  .kpi + .kpi { border-left: 0; }
+}
+/* Barra lateral estreita: só os pontos de status e os botões empilhados. */
+.app[data-recolhida] .lateral-rodape { padding: var(--e3) 0; justify-items: center; }
+.app[data-recolhida] .lateral-acoes { flex-direction: column; }
+.app[data-recolhida] .status-fonte b { display: none; }
+@media (max-width: 1100px) {
+  .lateral-rodape { padding: var(--e3) 0; justify-items: center; }
+  .status-fonte b { display: none; }
+  .lateral-acoes { flex-direction: column; }
 }
 @media (max-width: 720px) {
   .app { grid-template-columns: 1fr; }
@@ -441,4 +455,28 @@ kbd {
   .titulo-tela { font-size: 20px; }
   .painel-cabeca .acoes { margin-left: 0; width: 100%; flex-wrap: wrap; }
   .grafico svg { max-width: 100%; }
+
+  /* Barra de navegação inferior: ícones espalhados e marcador da tela ativa em cima. */
+  .lateral > nav { width: 100%; }
+  .nav { gap: 0; }
+  .nav li { flex: 1; display: flex; justify-content: center; }
+  .nav a { width: 100%; }
+  .nav a[aria-current="page"]::before { left: 25%; right: 25%; top: -6px; bottom: auto; width: auto; height: 2px; }
+
+  /* KPIs em grade de 2 colunas, sem cortar números. */
+  .kpis { scroll-snap-type: none; }
+  .kpi { flex-basis: 40%; }
+  .kpi-valor { font-size: calc(var(--t-kpi) * .85); }
+  .kpi-linha svg { max-width: 45%; height: auto; }
+
+  /* Tabelas: o texto principal ganha espaço e quebra em até 2 linhas. */
+  .tabela th, .tabela td { padding: 0 6px; }
+  .tabela th { width: auto !important; }
+  .tabela .so-largo, .tabela .rotulo-longo { display: none; }
+  .tabela .rotulo-curto { display: inline; }
+  .tabela .rede { font-size: 0; gap: 0; }
+  .sent { grid-template-columns: 26px; }
+  .sent-barra { display: none; }
+  .tabela td.trecho { white-space: normal; padding-top: 6px; padding-bottom: 6px; line-height: 1.3; }
+  .tabela td.trecho > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }

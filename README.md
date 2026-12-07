@@ -88,6 +88,7 @@ SENTIMENT_BACKEND=textblob python -m pytest -q
 | [Modelo de dados](docs/der.md) | DER e observações sobre as tabelas |
 | [Casos de uso](docs/casos-de-uso.md) | Atores, diagrama e fluxos |
 | [Instalação](docs/instalacao.md) | Local, Docker, testes, problemas comuns |
+| [Supabase](docs/supabase.md) | Usar o PostgreSQL do Supabase e migrar os dados do SQLite |
 | [Guia do usuário](docs/guia-usuario.md) | Como usar cada tela, atalhos, acessibilidade |
 | [Justificativa técnica](docs/justificativa-tecnica.md) | Por que cada tecnologia e método |
 | [Contrato do front](docs/contrato-front.md) | Endpoints, eventos em tempo real e histórico de mudanças |
@@ -95,7 +96,7 @@ SENTIMENT_BACKEND=textblob python -m pytest -q
 ## Tecnologias
 
 - **Back-end:** Python 3.12 ou 3.13, Django 5.2, Django REST Framework, drf-spectacular, Channels/Daphne, Celery.
-- **Banco e fila:** PostgreSQL ou SQLite, Redis (opcional).
+- **Banco e fila:** PostgreSQL (Supabase ou Docker) ou SQLite, Redis (opcional).
 - **NLP e tópicos:** pysentimiento, NLTK, scikit-learn.
 - **Front:** D3, módulos ES nativos, IBM Plex.
 

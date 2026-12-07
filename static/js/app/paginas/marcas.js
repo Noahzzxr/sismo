@@ -22,7 +22,7 @@ const tabela = dataTable($("[data-tabela]"), {
   vazio: "Nenhuma marca cadastrada.",
   colunas: [
     { chave: "nome", rotulo: "Marca", largura: "190px", classe: "celula-duas", html: (m) => `<strong style="font-weight:500">${escapar(m.nome)}</strong><span class="rotulo-topico">${escapar(m.setor || m.slug)}</span>` },
-    { chave: "termos", rotulo: "Termos", ordenavel: false, classe: "trecho", html: (m) => `<span class="mono" style="font-size:12px">${escapar([...m.termos, ...m.hashtags].join(", "))}</span>` },
+    { chave: "termos", rotulo: "Termos", ordenavel: false, soLargo: true, classe: "trecho", html: (m) => `<span class="mono" style="font-size:12px">${escapar([...m.termos, ...m.hashtags].join(", "))}</span>` },
     { chave: "fontes", rotulo: "Fontes", ordenavel: false, largura: "120px", html: (m) => fontesAtivas(m) },
     { chave: "vol7", rotulo: "Menções 7 d", dir: true, largura: "170px", valor: (m) => m._vol7,
       html: (m) => (m._porRede

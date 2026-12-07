@@ -45,3 +45,9 @@ def test_stopwords_sem_dados_do_nltk_nao_quebra():
 @pytest.mark.parametrize("texto", ["o pedido chegou frio de novo", "péssimo atendimento kkkk"])
 def test_preprocessar_funciona(texto):
     assert preprocessamento.preprocessar(texto, "pt", ("teste",)).tokens
+
+
+def test_migrar_para_postgres_exige_database_url(db):
+    from django.core.management.base import CommandError
+    with pytest.raises(CommandError, match="DATABASE_URL"):
+        call_command("migrar_para_postgres")

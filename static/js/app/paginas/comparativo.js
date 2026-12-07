@@ -33,11 +33,11 @@ const tabela = dataTable($("[data-tabela]"), {
   colunas: [
     { chave: "nome", rotulo: "Marca" },
     { chave: "vol", rotulo: "Menções", dir: true, largura: "80px", html: (l) => int(l.vol) },
-    { chave: "share", rotulo: "Participação", dir: true, largura: "96px", html: (l) => pct(l.share, 1) },
+    { chave: "share", rotulo: "Participação", rotuloCurto: "Part.", dir: true, largura: "96px", html: (l) => pct(l.share, 1) },
     { chave: "taxaNeg", rotulo: "% neg.", dir: true, largura: "72px", valor: (l) => l.taxaNeg ?? -1, html: (l) => (l.taxaNeg === null ? "—" : pct(l.taxaNeg, 1)) },
-    { chave: "score", rotulo: "Sentimento", dir: true, largura: "88px", html: (l) => `<span class="metrica-sentimento" data-s="${classeSent(l.score)}">${fmtScore(l.score)}</span>` },
+    { chave: "score", rotulo: "Sentimento", rotuloCurto: "Sent.", dir: true, largura: "88px", html: (l) => `<span class="metrica-sentimento" data-s="${classeSent(l.score)}">${fmtScore(l.score)}</span>` },
     { chave: "crises", rotulo: "Crises", dir: true, largura: "60px" },
-    { chave: "exclusivos", rotulo: "Tópicos exclusivos", classe: "trecho", ordenavel: false,
+    { chave: "exclusivos", rotulo: "Tópicos exclusivos", classe: "trecho", ordenavel: false, soLargo: true,
       html: (l) => (l.exclusivos.length ? `<span title="${escapar(l.exclusivos.join(", "))}">${escapar(l.exclusivos.join(", "))}</span>` : '<span class="terciario">—</span>') },
   ],
 });

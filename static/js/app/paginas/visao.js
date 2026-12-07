@@ -57,8 +57,8 @@ const feed = dataTable($("[data-feed]"), {
     { chave: "criado", rotulo: "Horário", largura: "92px", html: (p) => `<span class="num">${formatarHora(p.criado)}</span>`, valor: (p) => p.criado },
     { chave: "fonte", rotulo: "Fonte", largura: "64px", html: (p) => celulas.rede(p.fonte) },
     { chave: "texto", rotulo: "Trecho", classe: "trecho", ordenavel: false, html: (p) => `<span title="${escapar(p.texto)}">${escapar(p.texto)}</span>` },
-    { chave: "sent", rotulo: "Sentimento", largura: "104px", valor: (p) => p.sentimento.score, html: (p) => celulas.sentimento(p.sentimento) },
-    { chave: "eng", rotulo: "Engaj.", dir: true, largura: "72px", valor: engajamento, html: (p) => int(engajamento(p)) },
+    { chave: "sent", rotulo: "Sentimento", rotuloCurto: "Sent.", largura: "104px", valor: (p) => p.sentimento.score, html: (p) => celulas.sentimento(p.sentimento) },
+    { chave: "eng", rotulo: "Engaj.", dir: true, soLargo: true, largura: "72px", valor: engajamento, html: (p) => int(engajamento(p)) },
   ],
 });
 const topicos = dataTable($("[data-topicos]"), {
@@ -70,7 +70,7 @@ const topicos = dataTable($("[data-topicos]"), {
     { chave: "volume", rotulo: "Vol.", dir: true, largura: "52px", html: (t) => int(t.volume) },
     { chave: "crescimento", rotulo: "Cresc.", dir: true, largura: "64px", html: (t) => sinal(t.crescimento) },
     { chave: "sentimento", rotulo: "Sent.", dir: true, largura: "56px", html: (t) => `<span class="metrica-sentimento" data-s="${t.sentimento < -0.15 ? "neg" : t.sentimento > 0.15 ? "pos" : "neu"}">${fmtScore(t.sentimento)}</span>` },
-    { chave: "serie", rotulo: "14 dias", ordenavel: false, largura: "64px", html: (t) => sparkline(t.serie.slice(-14), { largura: 56, rotulo: `menções diárias de ${t.nome}` }) },
+    { chave: "serie", rotulo: "14 dias", ordenavel: false, soLargo: true, largura: "64px", html: (t) => sparkline(t.serie.slice(-14), { largura: 56, rotulo: `menções diárias de ${t.nome}` }) },
   ],
 });
 

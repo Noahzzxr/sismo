@@ -85,8 +85,8 @@ function montar(ab) {
       { chave: "criado", rotulo: "Horário", largura: "92px", html: (p) => `<span class="num">${dataHora(p.criado)}</span>` },
       { chave: "fonte", rotulo: "Fonte", largura: "60px", html: (p) => celulas.rede(p.fonte) },
       { chave: "texto", rotulo: "Trecho", classe: "trecho", ordenavel: false, html: (p) => `<span title="${escapar(p.texto)}">${escapar(p.texto)}</span>` },
-      { chave: "sent", rotulo: "Sentimento", largura: "100px", valor: (p) => p.sentimento.score, html: (p) => celulas.sentimento(p.sentimento) },
-      { chave: "eng", rotulo: "Engaj.", dir: true, largura: "68px", valor: engajamento, html: (p) => int(engajamento(p)) },
+      { chave: "sent", rotulo: "Sentimento", rotuloCurto: "Sent.", largura: "100px", valor: (p) => p.sentimento.score, html: (p) => celulas.sentimento(p.sentimento) },
+      { chave: "eng", rotulo: "Engaj.", dir: true, soLargo: true, largura: "68px", valor: engajamento, html: (p) => int(engajamento(p)) },
       { chave: "impacto", rotulo: "Impacto", dir: true, largura: "72px", html: (p) => p.impacto.toFixed(2).replace(".", ",") },
     ],
   });

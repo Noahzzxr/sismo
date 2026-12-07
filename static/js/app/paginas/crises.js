@@ -51,7 +51,7 @@ const tabela = dataTable($("[data-tabela]"), {
     { chave: "placaNome", rotulo: "Origem", classe: "trecho", ordenavel: false, html: (a) => `<span title="${escapar(a.placaNome)}">${escapar(a.placaNome)}</span>` },
     { chave: "fonte", rotulo: "Fonte dominante", largura: "128px", ordenavel: false, html: fonteDominante },
     { chave: "status", rotulo: "Status", largura: "112px", html: (a) => `<span class="selo" data-s="${a.status}">${ROTULO_STATUS[a.status] || a.status}</span>` },
-    { chave: "pico", rotulo: "Pico", ordenavel: false, largura: "96px", html: (a) => sparkline(picoDe(a), { largura: 80, rotulo: "índice de crise em torno da crise" }) },
+    { chave: "pico", rotulo: "Pico", ordenavel: false, soLargo: true, largura: "96px", html: (a) => sparkline(picoDe(a), { largura: 80, rotulo: "índice de crise em torno da crise" }) },
   ],
 });
 

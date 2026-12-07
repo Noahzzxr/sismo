@@ -6,6 +6,7 @@ Toda configuração sensível ou dependente de ambiente vem do arquivo `.env`
 infraestrutura têm fallbacks:
 
 - sem DATABASE_URL  -> SQLite em `db.sqlite3`
+- com DATABASE_URL  -> PostgreSQL (Docker ou Supabase; ver docs/supabase.md)
 - sem REDIS_URL     -> channel layer em memória e Celery em modo eager
 Em Docker/produção, PostgreSQL e Redis são obrigatórios.
 """
@@ -109,6 +110,22 @@ if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
         "timeout": 30,
         "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
     })
+else:
+    # PostgreSQL (Docker, Supabase ou outro serviço).
+    _db = DATABASES["default"]
+    _opcoes = _db.setdefault("OPTIONS", {})
+    if _db.get("HOST") not in ("", "localhost", "127.0.0.1", "postgres"):
+        # Banco na nuvem (ex.: Supabase) só aceita conexão criptografada.
+        _opcoes.setdefault("sslmode", "require")
+    _db["CONN_HEALTH_CHECKS"] = True
+    if str(_db.get("PORT")) == "6543":
+        # Pooler do Supabase em modo transação (pgBouncer): sem prepared statements,
+        # sem cursores no servidor e sem manter a conexão entre requisições.
+        _opcoes["prepare_threshold"] = None
+        _db["DISABLE_SERVER_SIDE_CURSORS"] = True
+        _db["CONN_MAX_AGE"] = 0
+    else:
+        _db["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
 
 # --- Redis / Channels / Celery ----------------------------------------------
 REDIS_URL = env("REDIS_URL")
