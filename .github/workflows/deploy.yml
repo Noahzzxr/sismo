@@ -13,6 +13,8 @@ concurrency:
 jobs:
   hugging-face:
     runs-on: ubuntu-latest
+    # Só roda depois de configurar a variável HF_SPACE (docs/deploy.md).
+    if: ${{ vars.HF_SPACE != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
