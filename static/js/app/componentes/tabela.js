@@ -4,7 +4,9 @@
  * ao vivo no topo sem pular a rolagem de quem está lendo.
  *
  * colunas = [{ chave, rotulo, dir?: bool, largura?, ordenavel?: bool,
- *              valor?(linha) (para ordenar), html?(linha) (célula), classe? }]
+ *              valor?(linha) (para ordenar), html?(linha) (célula), classe?,
+ *              soLargo?: bool (coluna escondida em telas de celular),
+ *              rotuloCurto? (cabeçalho usado em telas de celular) }]
  */
 import { escapar } from "../../dados/formato.js";
 
@@ -15,8 +17,8 @@ export function dataTable(container, { colunas, chaveLinha = (l) => l.id, aoClic
   container.innerHTML = `
     <table class="tabela">
       ${rotulo ? `<caption class="sr">${escapar(rotulo)}</caption>` : ""}
-      <thead><tr>${colunas.map((c) => `<th scope="col" class="${c.dir ? "dir" : ""}" ${c.largura ? `style="width:${c.largura}"` : ""}
-        ${c.ordenavel === false ? "" : 'aria-sort="none" tabindex="0"'} data-chave="${c.chave}">${escapar(c.rotulo)}</th>`).join("")}</tr></thead>
+      <thead><tr>${colunas.map((c) => `<th scope="col" class="${[c.dir ? "dir" : "", c.soLargo ? "so-largo" : ""].join(" ")}" ${c.largura ? `style="width:${c.largura}"` : ""}
+        ${c.ordenavel === false ? "" : 'aria-sort="none" tabindex="0"'} data-chave="${c.chave}">${c.rotuloCurto ? `<span class="rotulo-longo">${escapar(c.rotulo)}</span><span class="rotulo-curto">${escapar(c.rotuloCurto)}</span>` : escapar(c.rotulo)}</th>`).join("")}</tr></thead>
       <tbody></tbody>
     </table>
     <div class="tabela-vazia" hidden>${escapar(vazio)}</div>`;
@@ -27,7 +29,7 @@ export function dataTable(container, { colunas, chaveLinha = (l) => l.id, aoClic
   let selecionada = null;
 
   const valorDe = (c, l) => (c.valor ? c.valor(l) : l[c.chave]);
-  const celula = (c, l) => `<td class="${[c.dir ? "dir num" : "", c.classe || ""].join(" ")}">${c.html ? c.html(l) : escapar(l[c.chave] ?? "—")}</td>`;
+  const celula = (c, l) => `<td class="${[c.dir ? "dir num" : "", c.classe || "", c.soLargo ? "so-largo" : ""].join(" ")}">${c.html ? c.html(l) : escapar(l[c.chave] ?? "—")}</td>`;
 
   function tr(l) {
     const el = document.createElement("tr");

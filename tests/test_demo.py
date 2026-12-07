@@ -22,9 +22,11 @@ def test_duracao_invalida():
 
 @pytest.mark.django_db(transaction=True)
 def test_simular_youtube_pelo_pipeline_real(estacao):
-    # Ritmo alto e janela curta: em ~4 s a rajada passa do limite do detector.
+    # Janela curta: em ~4 s a rajada do YouTube (ritmo/60 × intensidade = 12 posts/s) passa do limite.
+    # Ritmo baixo mantém o tráfego normal do Bluesky perto de zero; com mais posts de fundo, uma
+    # máquina lenta chegava a abrir crise também no Bluesky (o simulador segue o relógio real).
     call_command("simular", estacao="teste", abalo_em="0s", fonte="youtube", duracao="4s",
-                 ritmo=60, intensidade=12, intervalo="2s", semente=1)
+                 ritmo=15, intensidade=48, intervalo="2s", semente=1)
     sim = Post.objects.filter(external_id__startswith="sim:")
     assert sim.filter(source="youtube").count() > sim.filter(source="bluesky").count()
     assert sim.filter(sentiment__isnull=False).count() == sim.count()  # analisados pelo pipeline

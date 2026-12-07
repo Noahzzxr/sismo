@@ -29,11 +29,11 @@ const tabela = dataTable($("[data-tabela]"), {
   colunas: [
     { chave: "nome", rotulo: "Tópico", classe: "duas-linhas", html: (t) => `${escapar(t.nome)}<span class="rotulo-topico">${escapar(t.termos.join(" · "))}</span>` },
     { chave: "periodo", rotulo: "Menções", dir: true, largura: "80px", valor: (t) => t._n, html: (t) => int(t._n) },
-    { chave: "crescimento", rotulo: "Cresc. 7 d", dir: true, largura: "84px", html: (t) => sinal(t.crescimento) },
-    { chave: "sentimento", rotulo: "Sentimento", dir: true, largura: "88px", valor: (t) => t._sent,
+    { chave: "crescimento", rotulo: "Cresc. 7 d", rotuloCurto: "Cresc.", dir: true, largura: "84px", html: (t) => sinal(t.crescimento) },
+    { chave: "sentimento", rotulo: "Sentimento", rotuloCurto: "Sent.", dir: true, largura: "88px", valor: (t) => t._sent,
       html: (t) => `<span class="metrica-sentimento" data-s="${classeSent(t._sent)}">${fmtScore(t._sent)}</span>` },
-    { chave: "serie", rotulo: "Tendência", ordenavel: false, largura: "84px", html: (t) => sparkline(t._serie, { largura: 72, rotulo: `evolução de ${t.nome}` }) },
-    { chave: "fontes", rotulo: "Fontes", ordenavel: false, largura: "150px", html: (t) => (t._rede ? exclusividade(t) : fontes(t._fontes)) },
+    { chave: "serie", rotulo: "Tendência", ordenavel: false, soLargo: true, largura: "84px", html: (t) => sparkline(t._serie, { largura: 72, rotulo: `evolução de ${t.nome}` }) },
+    { chave: "fontes", rotulo: "Fontes", ordenavel: false, soLargo: true, largura: "150px", html: (t) => (t._rede ? exclusividade(t) : fontes(t._fontes)) },
   ],
 });
 const mencoes = dataTable($("[data-mencoes]"), {
