@@ -10,6 +10,7 @@ import time
 from celery import current_app
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db import close_old_connections
 
 
 class Command(BaseCommand):
@@ -47,6 +48,8 @@ class Command(BaseCommand):
                 proxima[nome] = time.monotonic() + cfg["schedule"]
             if uma_vez:
                 return
+            # Descarta conexões quebradas (pooler da nuvem pode fechá-las) antes da próxima volta.
+            close_old_connections()
             time.sleep(5)
 
     def escrever(self, msg, erro=False):
