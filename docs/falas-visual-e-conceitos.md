@@ -66,3 +66,56 @@ O que está em *itálico e entre parênteses* é ação, não fala.
 > **Relatórios.** *(abrir Relatórios)* Por fim, o sistema gera um relatório já formatado para imprimir em folha A4 ou exportar em planilha, para levar a uma reunião.
 >
 > Agora a [Pessoa 2] vai mostrar o que acontece **por dentro** e simular uma crise ao vivo.
+
+---
+
+## Parte C — Como simular a crise na hora (passo a passo)
+
+A simulação manda para o sistema uma rajada de reclamações falsas sobre uma marca real. Essas menções passam pelo mesmo caminho de um post de verdade (sentimento, métricas, detector de crise e alerta), e por isso a demonstração mostra o sistema funcionando de verdade.
+
+### Antes de subir para apresentar
+
+- Abra o site **https://sismo-s66v.onrender.com** na Visão geral do **iFood**.
+  - Se a sala não tiver internet, use o `INICIAR.bat`: o painel abre em http://127.0.0.1:8000 com a cópia local dos dados.
+- Na pasta do projeto (`C:\Users\User.DESKTOP-SFPVENE\tcc`), deixe à vista o arquivo **`DEMONSTRACAO.bat`**, ao lado do `INICIAR.bat`.
+- Confirme que não sobrou crise de ensaio: rode o `DEMONSTRACAO.bat` com a **opção 2** antes da apresentação.
+
+### Na hora: quem faz o quê
+
+**Quando:** a **Pessoa 1** dispara a simulação logo no **começo da parte "Como funciona por dentro"**, enquanto a Pessoa 2 fala. Do Enter até o alerta leva cerca de 2 minutos, então ele aparece na hora em que a Pessoa 2 chega na crise ao vivo.
+
+1. Dê dois cliques no **`DEMONSTRACAO.bat`**. Abre uma janela preta.
+2. Em **"Escolha (1-4)"**, digite **`1`** e aperte **Enter**.
+3. Em **"Marca"**, aperte **Enter**. O padrão é o iFood.
+4. Em **"Rede da crise"**, aperte **Enter**. O padrão é o YouTube.
+5. **Não feche a janela preta.** Volte para o navegador, na Visão geral do iFood.
+6. Espere. A sequência é esta:
+   - o modelo de IA carrega, em alguns segundos;
+   - **1 minuto depois** começa a rajada de reclamações;
+   - **20 a 40 segundos depois**, o **alerta aparece sozinho na tela**, com o índice de crise, o assunto e "rede dominante: YouTube". Não precisa atualizar a página.
+
+### O que a Pessoa 2 fala enquanto mostra
+
+> Para mostrar o detector funcionando, simulamos uma crise agora. O sistema está recebendo uma rajada de reclamações sobre o iFood que começa no YouTube. Elas passam pelo mesmo caminho de um post real.
+>
+> *(alerta aparece)* Aqui está: o alerta apareceu sozinho, com o índice de crise, o assunto e a **rede de origem: YouTube**.
+>
+> *(clicar na aba **Crises** e abrir a crise do topo)* Cada crise tem um **relatório automático**: quando começou, o pico, os assuntos e as redes. *(clicar em **Replay**)* E o replay mostra minuto a minuto como ela evoluiu.
+>
+> *(voltar para a Visão geral, filtro **YouTube** e depois **Bluesky**)* Repare que a crise aparece no YouTube e não no Bluesky, porque o sistema analisa cada rede separadamente.
+>
+> Essas menções são marcadas como simuladas e são apagadas depois. Os dados reais não são afetados.
+
+### Se o alerta demorar
+
+- **Até 3 minutos é normal.** Enquanto isso, continue falando sobre como funciona a detecção.
+- Se a janela preta mostrar um erro ou fechar sozinha, rode o `DEMONSTRACAO.bat` de novo com a opção 1.
+- **Plano B:** abra a aba **Crises** e mostre a crise do ensaio de véspera. Para isso, deixe uma crise de ensaio sem limpar na noite anterior e só limpe depois da apresentação.
+
+### Depois da apresentação
+
+Rode o **`DEMONSTRACAO.bat`** de novo, escolha **`2`** e aperte **Enter**. Isso apaga só as menções e a crise simuladas; os dados reais ficam.
+
+### Ensaie hoje
+
+Faça o ciclo completo uma vez: opção 1, espere o alerta, abra a crise e o replay, e depois rode a opção 2. Cronometre o tempo do Enter até o alerta, para saber exatamente em que momento da fala disparar.
