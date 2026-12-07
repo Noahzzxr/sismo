@@ -1,0 +1,19 @@
+# O Space gratuito dorme após 48 h sem visitas; esta visita periódica o mantém ligado 24/7.
+name: Manter acordado
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.HF_SPACE != '' }}
+    steps:
+      - name: Visitar o painel
+        env:
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          host=$(echo "$HF_SPACE" | tr '[:upper:]' '[:lower:]' | sed -E 's#[^a-z0-9]+#-#g; s#^-+|-+$##g').hf.space
+          curl -fsS -o /dev/null -w "https://$host -> %{http_code}\n" --retry 5 --retry-delay 60 --max-time 120 "https://$host/" || true

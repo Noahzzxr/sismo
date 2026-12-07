@@ -51,3 +51,25 @@ def test_migrar_para_postgres_exige_database_url(db):
     from django.core.management.base import CommandError
     with pytest.raises(CommandError, match="DATABASE_URL"):
         call_command("migrar_para_postgres")
+
+
+def test_sentimento_poucos_textos_vai_texto_a_texto(settings, monkeypatch):
+    # predict(lista) do pysentimiento custa ~4,5 s fixos (Dataset + Trainer); poucos textos vão um a um.
+    from types import SimpleNamespace
+
+    from analysis import sentimento
+
+    chamadas = []
+
+    class Modelo:
+        def predict(self, x):
+            chamadas.append(type(x).__name__)
+            saida = SimpleNamespace(output="NEG", probas={"POS": 0.1, "NEU": 0.2, "NEG": 0.7})
+            return [saida] * len(x) if isinstance(x, list) else saida
+
+    settings.SENTIMENT_BACKEND = "pysentimiento"
+    monkeypatch.setattr(sentimento, "analisador_pt", lambda: Modelo())
+    preps = [preprocessamento.preprocessar("o pedido não chegou", "pt", ("teste",)) for _ in range(3)]
+    resultados = sentimento.classificar_lote(preps)
+    assert chamadas == ["str", "str", "str"]
+    assert [r.label for r in resultados] == ["neg", "neg", "neg"]

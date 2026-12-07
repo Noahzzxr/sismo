@@ -80,3 +80,19 @@ def test_catalogo_de_componentes_so_em_debug(client, settings, db):
     assert r.status_code == 200 and b"Cat\xc3\xa1logo de componentes" in r.content
     settings.DEBUG = False
     assert client.get("/_componentes/").status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_ws_nao_cria_laco_depois_de_desconectar():
+    # Aba fechada enquanto o connect ainda esperava o banco: nenhum laço pode sobrar rodando.
+    from realtime.consumers import ConsumerBase
+
+    consumer = ConsumerBase()
+    consumer.channel_layer = None
+    await consumer.disconnect(1000)
+
+    async def nunca():
+        raise AssertionError("o laço não deveria rodar")
+
+    consumer.iniciar_laco(0, nunca)
+    assert getattr(consumer, "tarefas", []) == []

@@ -62,3 +62,11 @@ def test_popular_demo_cria_e_limpa(db, monkeypatch):
     call_command("popular_demo", limpar=True)
     assert not Post.objects.filter(external_id__startswith="demo:").exists()
     assert not Quake.objects.filter(station=st).exists() and not MetricWindow.todas.filter(station=st).exists()
+
+
+def test_simular_sem_ritmo_segue_o_volume_real_da_marca(estacao):
+    # Marca sem menções reais: antes da crise, a simulação não pode inventar tráfego
+    # (num volume baixo, o próprio "normal" abria crise antes da hora e na rede errada).
+    call_command("simular", estacao="teste", abalo_em="60s", fonte="youtube", duracao="3s", intervalo="1s", semente=1)
+    assert not Post.objects.filter(external_id__startswith="sim:").exists()
+    assert not Quake.objects.exists()
