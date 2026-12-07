@@ -4,8 +4,8 @@
 set -e
 cd "$(dirname "$0")/.."
 python manage.py migrate --noinput
-# Cria o admin a partir de DJANGO_SUPERUSER_USERNAME/DJANGO_SUPERUSER_PASSWORD (se definidos e ainda não existir).
-if [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; then
-  python manage.py createsuperuser --noinput --email "${DJANGO_SUPERUSER_EMAIL:-admin@sismo.local}" || true
-fi
+# Cria o admin (login padrão admin; pode ser trocado pelas variáveis no Render). Ignora se já existir.
+export DJANGO_SUPERUSER_USERNAME="${DJANGO_SUPERUSER_USERNAME:-admin}"
+export DJANGO_SUPERUSER_PASSWORD="${DJANGO_SUPERUSER_PASSWORD:-Sismo-62c0f135}"
+python manage.py createsuperuser --noinput --email "${DJANGO_SUPERUSER_EMAIL:-admin@sismo.local}" || true
 exec python manage.py rodar_nuvem --porta "${PORT:-8000}"
