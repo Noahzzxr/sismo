@@ -270,7 +270,7 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="SISMO <alertas@sismo.local>")
 ALERT_EMAIL_TO = env("ALERT_EMAIL_TO")
-SITE_URL = env("SITE_URL", default="http://localhost:8000").rstrip("/")
+SITE_URL = env("SITE_URL", default=os.environ.get("RENDER_EXTERNAL_URL") or "http://localhost:8000").rstrip("/")
 
 # --- Logging estruturado ----------------------------------------------------
 LOGGING = {
