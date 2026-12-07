@@ -90,10 +90,19 @@ class ConsumerBase(AsyncJsonWebsocketConsumer):
         await self.enviar(msg["tipo"], msg["dados"])
 
     async def disconnect(self, code):
+        # O connect pode ainda estar esperando o banco quando a aba fecha: a marca
+        # "fechado" impede que ele crie laços depois daqui (ficariam rodando para sempre).
+        self.fechado = True
         for t in getattr(self, "tarefas", []):
             t.cancel()
         for g in self.grupos:
             await self.channel_layer.group_discard(g, self.channel_name)
+
+    def iniciar_laco(self, intervalo, fn):
+        if getattr(self, "fechado", False):
+            return
+        self.tarefas = getattr(self, "tarefas", [])
+        self.tarefas.append(asyncio.create_task(self._laco(intervalo, fn)))
 
     async def _laco(self, intervalo, fn):
         try:
@@ -121,13 +130,13 @@ class EstacaoConsumer(ConsumerBase):
         await self.enviar("conexao", {"estado": "aberta", "modo": "polling" if self.polling else "push", "estacao": self.slug})
         await self.enviar("recentes", await database_sync_to_async(painel.recentes)(self.station))
         await self.tick_metricas()
-        self.tarefas = [asyncio.create_task(self._laco(TICK_METRICAS, self.tick_metricas))]
+        self.iniciar_laco(TICK_METRICAS, self.tick_metricas)
         if self.polling:
             self.ultimo_post = await database_sync_to_async(
                 lambda: Post.objects.filter(station=self.station).order_by("-id").values_list("id", flat=True).first() or 0)()
             self.vigia = VigiaAbalos(self.station.id)
             await database_sync_to_async(self.vigia.iniciar)()
-            self.tarefas.append(asyncio.create_task(self._laco(TICK_POLLING, self.consultar_banco)))
+            self.iniciar_laco(TICK_POLLING, self.consultar_banco)
 
     def _metricas(self):
         agora = timezone.now()
@@ -176,11 +185,10 @@ class AlertasConsumer(ConsumerBase):
         self.polling = modo_polling(self.channel_layer)
         await self.enviar("conexao", {"estado": "aberta", "modo": "polling" if self.polling else "push"})
         await self.enviar("abalos.ativos", await database_sync_to_async(self._ativos)())
-        self.tarefas = []
         if self.polling:
             self.vigia = VigiaAbalos()
             await database_sync_to_async(self.vigia.iniciar)()
-            self.tarefas.append(asyncio.create_task(self._laco(TICK_POLLING * 2, self.consultar_banco)))
+            self.iniciar_laco(TICK_POLLING * 2, self.consultar_banco)
 
     def _ativos(self):
         qs = list(Quake.objects.filter(status__in=["ativo", "monitorando"]).select_related("station").prefetch_related("replicas", "topics"))

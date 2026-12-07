@@ -11,12 +11,16 @@ Exemplos:
 
 Ritmo: tráfego normal nas duas redes durante toda a simulação; no instante
 `--abalo-em`, uma rajada de menções negativas na(s) rede(s) escolhida(s).
+Sem `--ritmo`, o tráfego normal segue o volume real da marca nos últimos 7 dias
+(senão o próprio "normal" já parece crise numa marca com poucas menções) e a
+rajada tem pelo menos RAJADA_MINIMA menções por minuto.
 O detector roda a cada `--intervalo` (o Celery Beat de produção roda a cada
 5 min; aqui o tempo é comprimido para caber na apresentação).
 """
 import random
 import re
 import time
+from datetime import timedelta
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
@@ -25,6 +29,7 @@ from django.utils import timezone
 from alerts.deteccao import avaliar
 from alerts.models import Quake
 from analysis.metricas import recalcular_para_posts
+from analysis.models import Topic
 from core.demo import frase, polaridade, topicos_da_estacao
 from core.management.commands.popular_demo import poisson
 from core.models import Station
@@ -32,6 +37,7 @@ from sources.models import Post
 from sources.pipeline import PostColetado, registrar
 
 PREFIXO = "sim:"
+RAJADA_MINIMA = 15  # menções/min na rede da crise, qualquer que seja o tráfego normal
 
 
 def segundos(texto):
@@ -50,13 +56,14 @@ class Command(BaseCommand):
         parser.add_argument("--abalo-em", default="90s", help="Quando a crise começa (ex.: 90s, 2m). Padrão: 90s.")
         parser.add_argument("--fonte", choices=["bluesky", "youtube", "ambas"], default="ambas", help="Rede da crise. Padrão: ambas.")
         parser.add_argument("--duracao", default=None, help="Duração total (padrão: abalo-em + 3m).")
-        parser.add_argument("--ritmo", type=float, default=8, help="Menções por minuto no tráfego normal (padrão 8).")
+        parser.add_argument("--ritmo", type=float, default=None,
+                            help="Menções por minuto no tráfego normal (padrão: o volume real da marca nos últimos 7 dias).")
         parser.add_argument("--intensidade", type=float, default=6, help="Multiplicador do volume durante a crise (padrão 6).")
         parser.add_argument("--intervalo", default="15s", help="Intervalo entre execuções do detector (padrão 15s).")
         parser.add_argument("--semente", type=int, default=None)
         parser.add_argument("--limpar", action="store_true", help="Remove posts e crises criados por simulações.")
 
-    def handle(self, estacao=None, abalo_em="90s", fonte="ambas", duracao=None, ritmo=8, intensidade=6,
+    def handle(self, estacao=None, abalo_em="90s", fonte="ambas", duracao=None, ritmo=None, intensidade=6,
                intervalo="15s", semente=None, limpar=False, **o):
         if limpar:
             return self.limpar()
@@ -65,6 +72,10 @@ class Command(BaseCommand):
         st = Station.objects.filter(slug=estacao).first()
         if not st:
             raise CommandError(f'Estação "{estacao}" não existe. Disponíveis: {", ".join(Station.objects.values_list("slug", flat=True))}.')
+        if ritmo is None:
+            desde = timezone.now() - timedelta(days=7)
+            semana = Post.objects.filter(station=st, created_at__gte=desde).exclude(external_id__startswith=PREFIXO).count()
+            ritmo = round(min(8.0, semana / (7 * 24 * 60)), 3)
         t_abalo, t_total, t_det = segundos(abalo_em), segundos(duracao) if duracao else segundos(abalo_em) + 180, segundos(intervalo)
         redes_crise = ("bluesky", "youtube") if fonte == "ambas" else (fonte,)
         rnd = random.Random(semente)
@@ -95,7 +106,7 @@ class Command(BaseCommand):
                     if em_crise and rede in redes_crise:
                         # Em "ambas", a segunda rede reage 20 s depois (o replay mostra onde começou).
                         if fonte != "ambas" or rede == "bluesky" or decorrido >= t_abalo + 20:
-                            lam = max(lam, ritmo / 60) * intensidade
+                            lam = max(lam * intensidade, ritmo / 60 * intensidade, RAJADA_MINIMA / 60)
                     crise = em_crise and rede in redes_crise and lam > ritmo * fatia / 60
                     for _ in range(poisson(rnd, lam * dt)):
                         topico = topico_crise if crise else rnd.choice(topicos)
@@ -104,6 +115,11 @@ class Command(BaseCommand):
                         enviados[rede] += 1
                         n += 1
                 if agora >= prox_det:
+                    # Tópicos rodam de hora em hora em produção; durante a rajada, antes de cada
+                    # detecção, para o alerta já sair com o assunto da crise (e não o tópico antigo
+                    # mais parecido com os posts novos).
+                    if t_abalo + 10 <= decorrido < t_abalo + 180:
+                        self.atualizar_topicos(st, redes_crise)
                     self.detectar(st, decorrido)
                     prox_det = agora + t_det
                 time.sleep(1)
@@ -135,13 +151,26 @@ class Command(BaseCommand):
             elif fonte is None:
                 self.stdout.write(f"[{decorrido:5.0f}s] índice atual {l.magnitude:.1f} (z={l.z:.1f}, {l.volume} menções em 15 min)")
 
+    def atualizar_topicos(self, st, fontes):
+        from analysis.topicos import descobrir
+
+        for fonte in (None, *fontes):
+            try:
+                descobrir(st, fonte=fonte)
+            except Exception as exc:  # tópico atrasado não pode parar a simulação
+                self.stderr.write(f"Tópicos não atualizados ({fonte or 'combinado'}): {exc}")
+
     def limpar(self):
         posts = list(Post.objects.filter(external_id__startswith=PREFIXO))
         crises = Quake.objects.filter(Q(epicenter__external_id__startswith=PREFIXO)).distinct()
         n_crises = crises.count()
         crises.delete()
+        # Tópicos que agruparam posts simulados saem junto; depois recalcula só com os posts reais.
+        Topic.objects.filter(posttopic__post__external_id__startswith=PREFIXO).distinct().delete()
         Post.objects.filter(external_id__startswith=PREFIXO).delete()
         recalcular_para_posts(posts)
+        for st in Station.objects.filter(id__in={p.station_id for p in posts}):
+            self.atualizar_topicos(st, ("bluesky", "youtube"))
         self.stdout.write(self.style.SUCCESS(f"Removidos {len(posts)} posts e {n_crises} crises da simulação."))
 
 

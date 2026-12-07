@@ -3,12 +3,15 @@
 Uso:
     1. Coloque a connection string do Supabase em DATABASE_URL, no .env.
     2. python manage.py migrar_para_postgres
+       (ou, de outro PostgreSQL: --origem postgresql://usuario:senha@host:5432/banco)
 
 O comando cria as tabelas no destino (migrate) e copia marcas, posts, métricas,
 crises, usuários e agendamentos. O db.sqlite3 não é alterado.
 """
 import io
 import tempfile
+
+import environ
 from pathlib import Path
 
 from django.apps import apps
@@ -26,7 +29,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--origem", default=str(Path(settings.BASE_DIR) / "db.sqlite3"),
-                            help="Arquivo SQLite de origem (padrão: db.sqlite3 do projeto).")
+                            help="Arquivo SQLite ou URL de outro PostgreSQL (padrão: db.sqlite3 do projeto).")
         parser.add_argument("--forcar", action="store_true",
                             help="Copia mesmo que o destino já tenha dados (pode duplicar ou falhar).")
 
@@ -34,12 +37,20 @@ class Command(BaseCommand):
         destino = connections["default"]
         if destino.vendor != "postgresql":
             raise CommandError("Defina DATABASE_URL no .env com a connection string do PostgreSQL/Supabase.")
-        if not Path(origem).exists():
+        if "://" in origem:
+            cfg_origem = environ.Env.db_url_config(origem)
+            if cfg_origem.get("HOST") not in ("", "localhost", "127.0.0.1"):
+                cfg_origem.setdefault("OPTIONS", {}).setdefault("sslmode", "require")
+            if cfg_origem["HOST"] == destino.settings_dict["HOST"] and cfg_origem["NAME"] == destino.settings_dict["NAME"]                     and cfg_origem.get("USER") == destino.settings_dict.get("USER"):
+                raise CommandError("A origem é o mesmo banco do destino.")
+        elif not Path(origem).exists():
             raise CommandError(f"SQLite de origem não encontrado: {origem}")
+        else:
+            cfg_origem = {"ENGINE": "django.db.backends.sqlite3", "NAME": origem, "OPTIONS": {"timeout": 60}}
 
         connections.settings["origem"] = connections.configure_settings({
             "default": dict(destino.settings_dict),
-            "origem": {"ENGINE": "django.db.backends.sqlite3", "NAME": origem, "OPTIONS": {"timeout": 60}},
+            "origem": cfg_origem,
         })["origem"]
 
         try:
@@ -58,7 +69,7 @@ class Command(BaseCommand):
 
             with tempfile.TemporaryDirectory() as pasta:
                 arquivo = str(Path(pasta) / "dados.json")
-                self.stdout.write("2/3 Lendo o SQLite")
+                self.stdout.write("2/3 Lendo a origem")
                 # Em memória e gravado em UTF-8: o "output=" do dumpdata usa a codificação do
                 # Windows (cp1252) e falha com emojis dos posts.
                 dados = io.StringIO()

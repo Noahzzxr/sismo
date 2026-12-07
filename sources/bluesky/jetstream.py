@@ -128,11 +128,17 @@ class ConsumidorJetstream:
                         # Só pula para a thread do ORM quando as regras realmente venceram.
                         if self.casador.vencido():
                             await sync_to_async(self.casador.carregar, thread_sensitive=True)()
-            except (websockets.ConnectionClosed, OSError, websockets.InvalidStatus, asyncio.TimeoutError) as exc:
+            except Exception as exc:
+                # Rede, handshake, mensagem inválida ou banco ocupado: nada disso pode
+                # derrubar a coleta em tempo real; reconecta com backoff.
                 self.stats["reconexoes"] += 1
                 espera = min(60, backoff) * (0.5 + random.random())
-                log.warning("conexao_perdida erro=%s reconectando_em=%.1fs", exc, espera)
-                await self._talvez_salvar_cursor(forcar=True)
+                esperado = isinstance(exc, (websockets.ConnectionClosed, OSError, websockets.InvalidStatus, asyncio.TimeoutError))
+                (log.warning if esperado else log.exception)("conexao_perdida erro=%r reconectando_em=%.1fs", exc, espera)
+                try:
+                    await self._talvez_salvar_cursor(forcar=True)
+                except Exception:
+                    log.exception("cursor_nao_salvo")
                 cursor = self._ultimo_cursor or cursor
                 await asyncio.sleep(espera)
                 backoff *= 2

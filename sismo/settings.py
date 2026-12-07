@@ -10,6 +10,7 @@ infraestrutura têm fallbacks:
 - sem REDIS_URL     -> channel layer em memória e Celery em modo eager
 Em Docker/produção, PostgreSQL e Redis são obrigatórios.
 """
+import os
 from pathlib import Path
 
 import environ
@@ -53,6 +54,7 @@ INSTALLED_APPS = [
     "rest_framework.authtoken",
     "django_filters",
     "drf_spectacular",
+    "drf_spectacular_sidecar",  # Swagger/ReDoc servidos localmente (funciona sem internet)
     "channels",
     "django_celery_beat",
     # SISMO
@@ -98,10 +100,16 @@ ASGI_APPLICATION = "sismo.asgi.application"
 
 # --- Banco de dados ---------------------------------------------------------
 # DATABASE_URL vazio (como no .env.example) também cai no SQLite.
+# Plano B da apresentação: se o INICIAR.bat não alcança o banco na nuvem, ele cria o arquivo
+# ".banco_local" e todos os processos (servidor, coleta, DEMONSTRACAO.bat) usam o db.sqlite3.
+BANCO_LOCAL_FORCADO = env.bool("SISMO_BANCO_LOCAL", default=False) or (BASE_DIR / ".banco_local").exists()
+if os.environ.get("PYTEST_VERSION"):
+    # Testes nunca usam o banco da nuvem do .env; para testar em PostgreSQL, use DATABASE_URL_TESTES.
+    _url_banco = env.str("DATABASE_URL_TESTES", default="")
+else:
+    _url_banco = "" if BANCO_LOCAL_FORCADO else env.str("DATABASE_URL", default="")
 DATABASES = {
-    "default": env.db_url_config(
-        env.str("DATABASE_URL", default="") or f"sqlite:///{(BASE_DIR / 'db.sqlite3').as_posix()}"
-    )
+    "default": env.db_url_config(_url_banco or f"sqlite:///{(BASE_DIR / 'db.sqlite3').as_posix()}")
 }
 if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
     # Servidor, Jetstream e agenda gravam ao mesmo tempo: WAL permite ler enquanto
@@ -117,6 +125,8 @@ else:
     if _db.get("HOST") not in ("", "localhost", "127.0.0.1", "postgres"):
         # Banco na nuvem (ex.: Supabase) só aceita conexão criptografada.
         _opcoes.setdefault("sslmode", "require")
+        # Rede ruim: falha em 10 s com mensagem clara em vez de travar a tela.
+        _opcoes.setdefault("connect_timeout", 10)
     _db["CONN_HEALTH_CHECKS"] = True
     if str(_db.get("PORT")) == "6543":
         # Pooler do Supabase em modo transação (pgBouncer): sem prepared statements,
@@ -125,7 +135,9 @@ else:
         _db["DISABLE_SERVER_SIDE_CURSORS"] = True
         _db["CONN_MAX_AGE"] = 0
     else:
-        _db["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
+        # Sob ASGI (Daphne) cada requisição roda numa thread própria: conexões persistentes
+        # se acumulam e esgotam o limite do banco (o session pooler do Supabase aceita só 15).
+        _db["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=0)
 
 # --- Redis / Channels / Celery ----------------------------------------------
 REDIS_URL = env("REDIS_URL")
@@ -215,6 +227,9 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "REDOC_DIST": "SIDECAR",
 }
 
 # --- Domínio SISMO ----------------------------------------------------------

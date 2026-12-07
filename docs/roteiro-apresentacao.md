@@ -10,12 +10,13 @@
 
 ## No dia
 
-1. **Abrir o sistema.** Dê dois cliques no `INICIAR.bat` e acesse http://127.0.0.1:8000.
-   - Sem internet na sala: `INICIAR.bat --sem-coleta` abre só o painel, com os dados já coletados.
+1. **Abrir o sistema.** Dê dois cliques no `INICIAR.bat`. O painel abre sozinho em http://127.0.0.1:8000.
+   - O banco é o PostgreSQL do Supabase (região São Paulo). Se a sala estiver sem internet, o `INICIAR.bat` avisa na tela e abre com a cópia local dos dados. A apresentação continua normalmente, mas sem coleta ao vivo.
+   - Se clicar no `INICIAR.bat` de novo com o sistema aberto, ele só reabre o painel; não duplica nada.
 2. **Mostrar os dados reais.** Mostre a Visão geral, as Marcas, os Tópicos e o Comparativo. Use o filtro de fonte (Combinado, Bluesky, YouTube, Lado a lado) e selecione um trecho arrastando o gráfico.
 3. **Simular uma crise ao vivo.** Abra o `DEMONSTRACAO.bat` e escolha a opção **1**.
    - O padrão é iFood, com a crise começando no YouTube.
-   - Em cerca de 1 minuto o volume e o sentimento negativo sobem. O alerta aparece na tela e a crise surge na aba Crises, com a rede de origem.
+   - A rajada começa 1 minuto depois de o modelo carregar. Cerca de 20 a 40 segundos depois, o alerta aparece na tela ("rede dominante: YouTube", com o assunto da crise) e a crise surge na aba Crises.
    - Abra a crise para mostrar o relatório automático e o replay.
 4. **Relatórios.** Gere o relatório (impressão A4 ou CSV).
 5. **API.** Se perguntarem, mostre a documentação em http://127.0.0.1:8000/api/docs/.
@@ -30,7 +31,8 @@ Rode o `DEMONSTRACAO.bat`, opção **2**, ou o comando `python manage.py simular
 |---|---|
 | Painel vazio | Confira se o `INICIAR.bat` está aberto e se há internet. Sem internet, use `--sem-coleta`. |
 | Porta 8000 ocupada | Feche a outra janela do `INICIAR.bat` ou reinicie o computador. |
-| A crise simulada não aparece | Espere de 1 a 2 minutos; o agendador precisa estar rodando (não use `--sem-coleta` para simular). |
+| A crise simulada não aparece | Espere até 2 minutos depois de escolher a opção 1. A simulação roda o detector sozinha; basta o painel estar aberto. |
+| Aviso de "BANCO LOCAL" ao abrir | Sem internet ou Supabase fora do ar. O painel funciona com a cópia local; a simulação também. |
 | Sobrou crise simulada no painel | `DEMONSTRACAO.bat`, opção 2. |
 
 ## Área administrativa

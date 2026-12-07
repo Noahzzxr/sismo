@@ -99,6 +99,9 @@ _analisador = None
 _falhou = False
 
 
+LOTE_MINIMO_DATASET = 100
+
+
 def analisador_pt():
     """Carrega o modelo uma vez por processo; None se não for possível."""
     global _analisador, _falhou
@@ -128,7 +131,12 @@ def classificar_lote(preps: list[Preprocessado], tamanho_lote=32):
             # O pysentimiento faz o próprio pré-processamento de tweets (emojis -> texto).
             textos = [preps[i].original[:1000] or preps[i].limpo for i in parte]
             try:
-                saidas = modelo.predict(textos)
+                # predict(lista) monta um Dataset e um Trainer do HuggingFace: ~4,5 s fixos por
+                # chamada. Texto a texto custa ~60 ms cada; só lotes enormes compensam a lista.
+                if len(textos) >= LOTE_MINIMO_DATASET:
+                    saidas = modelo.predict(textos)
+                else:
+                    saidas = [modelo.predict(t) for t in textos]
             except Exception as exc:
                 log.error("predicao_falhou lote=%s erro=%s", k, exc)
                 continue

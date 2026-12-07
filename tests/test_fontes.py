@@ -190,3 +190,25 @@ def test_api_historico_e_abalos_com_parametro_fonte(client, estacao, criar_post)
     assert [a["id"] for a in client.get("/api/abalos/").json()] == [comb.code]
     assert client.get("/api/abalos/?fonte=combinado").json()[0]["id"] == comb.code
     assert client.get("/api/abalos/?fonte=twitter").status_code == 400
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.asyncio
+async def test_jetstream_sobrevive_a_erro_inesperado(monkeypatch):
+    # Um erro fora da lista de erros de rede (ex.: handshake inválido) não pode encerrar a coleta.
+    from sources.bluesky import jetstream
+
+    tentativas = []
+
+    def conectar_falho(*a, **k):
+        tentativas.append(1)
+        raise ValueError("handshake inesperado")
+
+    async def sem_espera(_):
+        return None
+
+    monkeypatch.setattr(jetstream.websockets, "connect", conectar_falho)
+    monkeypatch.setattr(jetstream.asyncio, "sleep", sem_espera)
+    consumidor = jetstream.ConsumidorJetstream(url="wss://exemplo.invalido/subscribe", duracao=0.3)
+    stats = await consumidor.rodar()
+    assert len(tentativas) > 1 and stats["reconexoes"] == len(tentativas)
